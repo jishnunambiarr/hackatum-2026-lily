@@ -41,7 +41,11 @@ The two `NEXT_PUBLIC_` variables are browser configuration. Keep the database pa
 
 Connect the GitHub repository and use its root as the project root. The [Vercel config](vercel.json) builds the website with `npm run build` and publishes `dist/`. For hosted tutoring, set `NEXT_PUBLIC_SUPABASE_URL` to your project's `https://<project-ref>.supabase.co` URL and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` to its publishable key in Vercel's Production and Preview environments, then redeploy. Set up the `teach` function and test account in Supabase as above. Keep the OpenAI key in the Edge Function secrets.
 
-The hosted website plays local videos chosen in the browser. Shared lecture uploads still run in the local Node studio while the team works on hosted media storage. A build without Supabase variables can play a video and displays a tutoring setup message.
+With Supabase configured, the hosted website serves the role-based lecture library below from Supabase Storage. A build without Supabase variables can play a local video and displays a tutoring setup message.
+
+### Roles and the professor library
+
+With Supabase configured, each user is a student, professor or admin. Professors upload lectures (MP4 or WebM up to 50 MB, with an optional `.vtt` or `.srt` transcript) to a private Storage bucket from **Professor uploads**. Students watch them with captions. Admins change roles from **Users**. Apply the migration and add admin emails as described in the [deployment notes](docs/deploy-supabase-roles.md). The [feature spec](docs/specs/roles-and-lecture-uploads.md) lists the limits and how each one is enforced.
 
 ## Verify and contribute
 

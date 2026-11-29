@@ -1,9 +1,14 @@
 import { connectAuth } from "./auth.js";
+import { mountRoleViews } from "./professor.js";
 const el = (id) => document.getElementById(id);
 const video = el("video");
 const ink = el("ink");
 const ctx = ink.getContext("2d");
 let url,
+  captionUrl,
+  openId = null,
+  openRemote = false,
+  opens = 0,
   controller,
   utterance,
   animation,
@@ -11,14 +16,37 @@ let url,
 let board = { nodes: [], arrows: [] },
   history = [];
 
-let teachingTarget = null;
-function updateTeachingTarget(target, identityChanged) {
-  teachingTarget = target;
+let teachingTarget = null,
+  account = null;
+const accountKey = (state) =>
+  state ? `${state.mode}:${state.user?.id}:${state.role}` : "";
+const updateViews = mountRoleViews({
+  onLibraryChanged: () => loadLibrary(),
+  onLeaveStudio() {
+    video.pause();
+    cancel();
+  },
+});
+// state: { mode: "local", target } for the Node studio, the Supabase account
+// state from connectAuth, or null while signed out or onboarding.
+function updateAccount(state, identityChanged) {
+  const libraryChanged = accountKey(state) !== accountKey(account);
+  account = state;
+  teachingTarget = state?.target ?? null;
+  updateViews(state);
+  el("library-nav").hidden = !state;
+  el("local-upload").hidden = state?.mode !== "local";
+  // Any account change invalidates a lecture that is still opening, so a
+  // signed URL fetched for the previous account can never be displayed.
+  if (identityChanged || libraryChanged) opens++;
   if (identityChanged) {
     reset();
     el("grant").checked = false;
     el("question").value = "";
+    // A signed-out or different user must not keep another account's lecture.
+    if (openRemote) closeLecture();
   }
+  if (libraryChanged) loadLibrary();
   enableAsk();
 }
 async function startStudio() {
@@ -26,17 +54,16 @@ async function startStudio() {
     const response = await fetch("/studio-config.json");
     if (!response.ok) throw new Error();
     const { auth, localLibrary } = await response.json();
-    if (localLibrary) {
-      el("local-library").hidden = false;
-      loadLibrary();
-    }
     if (auth) {
-      await connectAuth(auth, updateTeachingTarget);
+      await connectAuth(auth, updateAccount);
     } else if (localLibrary) {
-      updateTeachingTarget(
+      updateAccount(
         {
-          url: "/teach",
-          headers: { "x-lily-client": "lecture-web" },
+          mode: "local",
+          target: {
+            url: "/teach",
+            headers: { "x-lily-client": "lecture-web" },
+          },
         },
         false,
       );
@@ -80,22 +107,61 @@ function reset() {
   el("quiz").replaceChildren();
   el("resume").hidden = true;
 }
-function openLecture(source, title) {
+function setCaptions(blob) {
+  video.querySelectorAll("track").forEach((track) => track.remove());
+  if (captionUrl) URL.revokeObjectURL(captionUrl);
+  captionUrl = blob ? URL.createObjectURL(blob) : null;
+  if (!captionUrl) return;
+  const track = document.createElement("track");
+  track.kind = "captions";
+  track.label = "Transcript";
+  track.srclang = "en";
+  track.default = true;
+  track.src = captionUrl;
+  video.append(track);
+}
+function openLecture(
+  source,
+  title,
+  { id = null, remote = false, captions = null } = {},
+) {
   reset();
   el("grant").checked = false;
   el("question").value = "";
   el("ask").disabled = true;
   if (url) URL.revokeObjectURL(url);
   url = source.startsWith("blob:") ? source : null;
+  openId = id;
+  openRemote = remote;
+  setCaptions(captions);
+  // Storage serves media cross-origin. CORS keeps the frame readable for Ask.
+  video.crossOrigin = remote ? "anonymous" : null;
   video.src = source;
   el("title").textContent = title;
   el("empty").hidden = true;
+}
+function closeLecture() {
+  opens++;
+  reset();
+  if (url) URL.revokeObjectURL(url);
+  url = null;
+  openId = null;
+  openRemote = false;
+  setCaptions(null);
+  video.removeAttribute("src");
+  video.load();
+  el("library").value = "";
+  el("title").textContent = "Lecture studio";
+  el("empty").hidden = false;
 }
 
 el("file").onchange = () => {
   const file = el("file").files[0];
   if (!file) return;
+  opens++;
   el("library").value = "";
+  el("library-status").textContent = "";
+  if (location.hash && location.hash !== "#studio") location.hash = "#studio";
   openLecture(URL.createObjectURL(file), file.name);
   el("file").value = "";
 };
@@ -107,19 +173,78 @@ function addLecture(lecture) {
   )
     library.add(new Option(lecture.title, lecture.id));
 }
+const remoteLectures = new Map();
+let libraryLoads = 0;
 async function loadLibrary() {
+  const id = ++libraryLoads;
+  for (const option of Array.from(library.options).slice(1)) option.remove();
+  remoteLectures.clear();
+  el("library-status").textContent = "";
+  if (!account) return;
   try {
-    const result = await fetch("/lectures");
-    if (!result.ok) throw Error();
-    (await result.json()).forEach(addLecture);
+    let lectures;
+    if (account.mode === "local") {
+      const result = await fetch("/lectures");
+      if (!result.ok) throw Error();
+      lectures = await result.json();
+    } else {
+      const { data, error } = await account.client
+        .from("lectures")
+        .select("id,title,video_path,transcript_path")
+        .not("published_at", "is", null)
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      lectures = data;
+    }
+    if (id !== libraryLoads) return;
+    for (const lecture of lectures) {
+      if (account.mode === "supabase") remoteLectures.set(lecture.id, lecture);
+      addLecture(lecture);
+    }
+    library.value = openId ?? "";
+    if (!lectures.length && account.mode === "supabase")
+      el("library-status").textContent = canUploadRole()
+        ? "No lectures yet. Add one from Professor uploads."
+        : "No lectures yet. Check back once your professor uploads one.";
   } catch {
-    el("library-status").textContent =
-      "Could not load the library. Refresh to retry.";
+    if (id === libraryLoads)
+      el("library-status").textContent =
+        "Could not load the library. Refresh to retry.";
   }
 }
-library.onchange = () => {
-  if (library.value)
-    openLecture("/lectures/" + library.value, library.selectedOptions[0].text);
+function canUploadRole() {
+  return ["professor", "admin"].includes(account?.role);
+}
+library.onchange = async () => {
+  const id = library.value;
+  if (!id) return;
+  const title = library.selectedOptions[0].text;
+  const opening = ++opens;
+  if (account?.mode !== "supabase")
+    return openLecture("/lectures/" + id, title, { id });
+  const lecture = remoteLectures.get(id);
+  const storage = account.client.storage;
+  el("library-status").textContent = "Opening the lecture…";
+  try {
+    const [signed, captions] = await Promise.all([
+      storage.from("lectures").createSignedUrl(lecture.video_path, 3600),
+      lecture.transcript_path
+        ? storage.from("lecture-captions").download(lecture.transcript_path)
+        : null,
+    ]);
+    if (opening !== opens) return;
+    if (signed.error || captions?.error) throw Error();
+    el("library-status").textContent = "";
+    openLecture(signed.data.signedUrl, title, {
+      id,
+      remote: true,
+      captions: captions?.data ?? null,
+    });
+  } catch {
+    if (opening === opens)
+      el("library-status").textContent =
+        "Could not open that lecture. Try again.";
+  }
 };
 el("upload").onchange = async (event) => {
   const input = event.target;

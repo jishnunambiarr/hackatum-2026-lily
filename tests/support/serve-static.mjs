@@ -6,6 +6,8 @@ const files = new Map([
   ["/lecture.js", ["lecture.js", "text/javascript"]],
   ["/lecture.css", ["lecture.css", "text/css"]],
   ["/auth.js", ["auth.js", "text/javascript"]],
+  ["/professor.js", ["professor.js", "text/javascript"]],
+  ["/upload-checks.mjs", ["upload-checks.mjs", "text/javascript"]],
   ["/studio-config.json", ["studio-config.json", "application/json"]],
   ["/vendor/supabase.js", ["vendor/supabase.js", "text/javascript"]],
 ]);
