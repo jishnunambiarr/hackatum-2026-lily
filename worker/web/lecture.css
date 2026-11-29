@@ -1028,3 +1028,331 @@ td {
   text-align: left;
   font-variant-numeric: tabular-nums;
 }
+
+/* Insights visualizations: video with timeline, follow-up chart, heatmap,
+   trend and course overview. Scoped to the two views and built on the theme
+   tokens; --insights-warn marks explanations that did not land. */
+#insights-view,
+#course-view {
+  --insights-warn: #f0a07a;
+}
+#insights-view h3 {
+  margin: 20px 0 4px;
+  font-size: 17px;
+}
+#course-view h2 {
+  margin: 28px 0 4px;
+}
+#course-view .note {
+  color: var(--muted);
+  font-size: 14px;
+}
+#course-view a {
+  color: var(--violet);
+}
+#insights-view .fresh {
+  display: inline-block;
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  font-size: 14px;
+}
+#insights-view .new-chip {
+  display: inline-block;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--violet);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  vertical-align: 2px;
+}
+#insights-video {
+  display: block;
+  width: 100%;
+  max-height: 420px;
+  margin: 10px 0 6px;
+  border-radius: 8px;
+  background: #000;
+}
+#insights-view .scale {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 8px 0;
+  padding: 0;
+  border: 0;
+  font-size: 14px;
+}
+#insights-view .scale legend {
+  float: left;
+  margin-right: 12px;
+  font-weight: 600;
+}
+#timeline-wrap {
+  position: relative;
+}
+#timeline .column {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  cursor: pointer;
+}
+#timeline .column:hover,
+#timeline .column:focus-visible {
+  background: var(--panel);
+}
+#timeline .column:focus-visible {
+  outline: 2px solid var(--violet);
+  outline-offset: 1px;
+}
+#playhead {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--insights-warn);
+  pointer-events: none;
+}
+#moment-preview {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  width: 220px;
+  margin-left: -110px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 40%);
+  font-size: 13px;
+  pointer-events: none;
+  z-index: 2;
+}
+#moment-preview video {
+  display: block;
+  width: 100%;
+  margin-bottom: 6px;
+  border-radius: 4px;
+  background: #000;
+}
+#preview-text {
+  margin: 0;
+}
+#moment-preview .preview-tag {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+}
+#retention {
+  display: block;
+  width: 100%;
+  height: 28px;
+}
+#retention polyline {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.5;
+}
+#insights-view button.watch {
+  padding: 1px 8px;
+  font-size: 13px;
+}
+#topics .stuck {
+  margin: 4px 0 0;
+  padding-left: 10px;
+  border-left: 3px solid var(--insights-warn);
+  color: var(--insights-warn);
+  font-size: 14px;
+}
+#insights-view .sparkline {
+  display: block;
+  width: 120px;
+  height: 24px;
+  margin-top: 6px;
+}
+#insights-view .sparkline rect,
+#trend-chart rect {
+  fill: var(--violet);
+}
+#landing-chart,
+#trend-chart {
+  display: block;
+  width: 100%;
+  max-width: 640px;
+  height: auto;
+  font-size: 12px;
+  fill: var(--muted);
+}
+#landing-chart .axis-line {
+  stroke: var(--line);
+}
+#landing-chart .threshold {
+  stroke: var(--insights-warn);
+  stroke-dasharray: 5 4;
+}
+#landing-chart .zone {
+  font-style: italic;
+}
+#landing-chart .point {
+  cursor: pointer;
+}
+#landing-chart .point circle {
+  fill: var(--violet);
+  stroke: var(--bg);
+  stroke-width: 2;
+}
+#landing-chart .point.stuck circle {
+  fill: var(--insights-warn);
+}
+#landing-chart .point text {
+  fill: var(--text);
+  font-size: 13px;
+}
+#insights-view .scroll {
+  overflow-x: auto;
+}
+#insights-view #heatmap {
+  border-collapse: separate;
+  border-spacing: 3px;
+}
+#heatmap th,
+#heatmap td {
+  border: 0;
+}
+#heatmap th {
+  font-weight: 400;
+  font-size: 13px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+#heatmap tbody th {
+  max-width: 220px;
+  color: var(--text);
+  font-weight: 600;
+  white-space: normal;
+}
+#insights-view #heatmap td {
+  width: 52px;
+  height: 34px;
+  padding: 0;
+  text-align: center;
+  border-radius: 4px;
+  background: var(--panel);
+}
+#heatmap .cell {
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: color-mix(
+    in srgb,
+    var(--violet) calc(20% + 80% * var(--level)),
+    var(--panel)
+  );
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+#heatmap .cell.strong {
+  color: #fff;
+}
+#trend-chart .marker {
+  stroke: var(--insights-warn);
+  stroke-dasharray: 4 3;
+}
+#trend-chart .marker-label {
+  fill: var(--insights-warn);
+}
+#change-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px 12px;
+  margin: 8px 0;
+}
+#change-form label {
+  display: flex;
+  flex-direction: column;
+  font-size: 14px;
+}
+#change-form input {
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+}
+#change-note {
+  min-width: 280px;
+}
+#changes {
+  padding-left: 1.2em;
+}
+#changes li {
+  margin: 8px 0;
+}
+#changes .note {
+  margin: 2px 0 0;
+}
+#course-table {
+  width: auto;
+}
+#course-table th,
+#course-table td {
+  padding: 6px 16px 6px 0;
+  text-align: left;
+  vertical-align: middle;
+}
+#course-table tbody th {
+  font-weight: 600;
+}
+#course-view .meter {
+  display: inline-block;
+  min-width: 120px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: linear-gradient(
+    to right,
+    color-mix(in srgb, var(--violet) 45%, transparent)
+      calc(100% * var(--level, 0)),
+    transparent 0
+  );
+  font-variant-numeric: tabular-nums;
+}
+#recurring {
+  padding-left: 1.2em;
+}
+#recurring > li {
+  margin: 12px 0;
+}
+#recurring .tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+#recurring .tags li {
+  padding: 2px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel);
+  font-size: 13px;
+}
+#insights-view .scale label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+}
+#insights-view .scale input {
+  width: auto;
+  margin: 0;
+}

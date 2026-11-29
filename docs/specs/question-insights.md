@@ -40,3 +40,27 @@ No account, question text, frame or answer is stored. Browsers cannot insert, up
 | Write from a browser, unknown lecture, tag over 80 characters, lecture deleted | Rejected, rejected, rejected, rows deleted | Database test |
 
 Run the database tests with `supabase start` then `supabase test db`.
+
+## Visualizations
+
+[Decision 011](../decisions/011-insights-visualizations.md) · [migration](../../supabase/migrations/20261129140000_insights_visualizations.sql). Every view keeps the three-learner threshold the same way the timeline does: a cell, period, lecture or comparison with fewer than three learners looks exactly like one with none, and only an aggregate note says that something is hidden. A share of viewers is shown only beside a count that is itself shown.
+
+| View | What it shows | Why |
+| --- | --- | --- |
+| Video and timeline | The lecture plays above the question timeline. Hovering or focusing a column previews that frame and its top tags; clicking plays from there. A playhead follows playback | See the slide that confused learners instead of searching for it |
+| Share of viewers | With watch spans, column heights are the share of learners still watching who asked, with a line showing how many are still watching. A toggle switches back to raw counts | A quiet end of a lecture is not mistaken for a clear one |
+| Explanations that didn't land | Scatter of learners who asked against the share who asked again about the same frame. Concepts where at least a third of learners, and at least two, asked again are flagged in the list too | Separates hard topics from explanations that need rework |
+| Concepts across the lecture | Heatmap of concepts by at most eight video-time columns; clicking a cell plays from there | One column points at a slide; a full row is a thread through the lecture |
+| Questions over time | Learners asking per day, week or month, a sparkline per concept, and dashed markers for logged changes | Shows whether confusion fades or a change helped |
+| Changes you made | Professors log a change with an optional video time. Each change compares learners asking (or the share of viewers) within two minutes of that time, in the 14 days before and since | Answers "did my fix work?" |
+| New since your last visit | Questions and concepts added since this browser last opened the lecture's insights | Brings professors back to what changed |
+| Course overview | `#course`: lectures ranked by share of viewers who asked, then questions per learner, and concepts that at least three learners asked about in two or more lectures | Recurring concepts point at missing background |
+
+### Table contract: `lecture_watch_spans`
+
+One row per continuous stretch of playback by one learner, written by the tutoring backend (#11) with the service role. `learner_key` is the same HMAC pseudonym as in `lecture_questions`, so viewers and askers are counted alike; `start_sec` < `end_sec`, both 0–86400 s. Owners and admins read; browsers cannot write.
+
+### Table contract: `lecture_changes`
+
+`changed_at` (default now), optional `at_sec`, `note` of 1–120 characters. Owners and admins of the lecture read, insert and delete. No updates.
+

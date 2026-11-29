@@ -23,6 +23,7 @@ const pages = new Map([
   ["/professor.js", ["professor.js", "text/javascript"]],
   ["/insights.js", ["insights.js", "text/javascript"]],
   ["/insights-summary.mjs", ["insights-summary.mjs", "text/javascript"]],
+  ["/course-insights.js", ["course-insights.js", "text/javascript"]],
   ["/upload-checks.mjs", ["upload-checks.mjs", "text/javascript"]],
   ["/catalog.json", ["catalog.json", "application/json"]],
 ]);

@@ -14,6 +14,7 @@ const files = new Map([
   ["/professor.js", ["professor.js", "text/javascript"]],
   ["/insights.js", ["insights.js", "text/javascript"]],
   ["/insights-summary.mjs", ["insights-summary.mjs", "text/javascript"]],
+  ["/course-insights.js", ["course-insights.js", "text/javascript"]],
   ["/upload-checks.mjs", ["upload-checks.mjs", "text/javascript"]],
   ["/studio-config.json", ["studio-config.json", "application/json"]],
   ["/vendor/supabase.js", ["vendor/supabase.js", "text/javascript"]],
