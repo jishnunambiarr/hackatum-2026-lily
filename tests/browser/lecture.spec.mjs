@@ -530,7 +530,7 @@ test("automatic narration waits for the visible board reveal before advancing", 
 test("course plan opens a worksheet and Lily receives the annotated sheet", async ({
   page,
 }) => {
-  await page.goto("/");
+  await page.goto("/#/courses");
   await page
     .getByRole("link", { name: /Algorithms and data structures/ })
     .click();

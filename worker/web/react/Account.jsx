@@ -1,29 +1,12 @@
-import React, { useState } from "react";
-import { Popover, Button, TextField, Badge } from "@radix-ui/themes";
-import {
-  UserRound,
-  LogOut,
-  ArrowRight,
-  GraduationCap,
-  Presentation,
-} from "lucide-react";
+import React from "react";
+import { Popover, Button, Badge } from "@radix-ui/themes";
+import { UserRound, LogOut } from "lucide-react";
 import { useAccount, Status } from "./ui.jsx";
-import { signIn, signOut, chooseRole } from "../services/auth.js";
+import { signOut } from "../services/auth.js";
+import { SignInForm, RoleForm, useAction } from "./SignIn.jsx";
 export function Account() {
   const state = useAccount();
-  const [busy, setBusy] = useState(false),
-    [error, setError] = useState("");
-  async function run(action) {
-    setBusy(true);
-    setError("");
-    try {
-      await action();
-    } catch (e) {
-      setError(e.message);
-    } finally {
-      setBusy(false);
-    }
-  }
+  const { busy, error, run } = useAction();
   return (
     <Popover.Root>
       <Popover.Trigger>
@@ -40,47 +23,7 @@ export function Account() {
         {state.mode === "supabase" ? (
           <section id="account" aria-label="Lily account">
             {!state.user && state.phase !== "loading" && (
-              <form
-                id="sign-in"
-                className="stack"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  const form = e.currentTarget;
-                  const data = new FormData(form);
-                  run(async () => {
-                    await signIn(
-                      data.get("email").trim(),
-                      data.get("password"),
-                    );
-                    form.reset();
-                  });
-                }}
-              >
-                <label>
-                  Email
-                  <TextField.Root
-                    id="email"
-                    name="email"
-                    type="email"
-                    autoComplete="username"
-                    placeholder="you@university.edu"
-                    required
-                  />
-                </label>
-                <label>
-                  Password
-                  <TextField.Root
-                    id="password"
-                    name="password"
-                    type="password"
-                    autoComplete="current-password"
-                    required
-                  />
-                </label>
-                <Button type="submit" id="sign-in-button" disabled={busy}>
-                  Sign in <ArrowRight size={16} />
-                </Button>
-              </form>
+              <SignInForm busy={busy} run={run} />
             )}
             {state.user && (
               <div id="session">
@@ -101,32 +44,7 @@ export function Account() {
                 </Button>
               </div>
             )}
-            {state.phase === "onboarding" && (
-              <form
-                id="onboarding"
-                aria-label="Welcome to Lily"
-                className="stack"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  run(() => chooseRole(e.nativeEvent.submitter.value));
-                }}
-              >
-                <p>How will you use Lily?</p>
-                <Button value="student" type="submit" disabled={busy}>
-                  <GraduationCap size={16} />
-                  I'm a student
-                </Button>
-                <Button
-                  value="professor"
-                  variant="soft"
-                  type="submit"
-                  disabled={busy}
-                >
-                  <Presentation size={16} />
-                  I'm a professor
-                </Button>
-              </form>
-            )}
+            {state.phase === "onboarding" && <RoleForm busy={busy} run={run} />}
             <Status id="account-status">{error || state.message}</Status>
           </section>
         ) : (

@@ -522,7 +522,7 @@ test("a student cannot open the sample professor dashboard", async ({
   page,
 }) => {
   const { pulls } = await setUp(page);
-  await page.goto("/");
+  await page.goto("/#/courses");
   await signIn(page, "student@example.test");
   await page.goto("/#insights/sample-shortest-paths");
   await expect(page.locator("#library-page")).toBeVisible();

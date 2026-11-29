@@ -57,7 +57,7 @@ test("professor grades a named answer and opens the separate anonymous report", 
     }
     return route.fulfill({ json: tables[path], headers });
   });
-  await page.goto("/");
+  await page.goto("/#/courses");
   await signIn(page, "teacher@example.test");
   await page.getByRole("link", { name: "Teaching", exact: true }).click();
   await expect(page.getByText("Compare the tentative costs.")).toBeVisible();
@@ -81,7 +81,7 @@ test("signed-out hosted guests can view the sample worksheet and see how to ask 
   page,
 }) => {
   await fakeSupabase(page, { users: [] });
-  await page.goto("/");
+  await page.goto("/#/courses");
   await page
     .getByRole("link", { name: /Algorithms and data structures/ })
     .click();
