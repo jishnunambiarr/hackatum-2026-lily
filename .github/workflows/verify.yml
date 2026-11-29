@@ -13,8 +13,8 @@ jobs:
     name: Gateway tests
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
       - run: node --test tests/gateway.test.mjs
@@ -22,6 +22,6 @@ jobs:
     name: macOS build and session tests
     runs-on: macos-15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - run: scripts/build-app.sh
       - run: scripts/test-native.sh

@@ -33,11 +33,16 @@ struct WhiteboardView: View {
     }
 
     private func nodePositions(size: CGSize, width: CGFloat, height: CGFloat) -> [CGPoint] {
-        return board.nodes.indices.map { index -> CGPoint in
-            let angle = CGFloat(index) * 2 * .pi / CGFloat(max(1, board.nodes.count)) - .pi / 2
-            if board.nodes.count == 1 { return CGPoint(x: size.width / 2, y: size.height / 2) }
-            return CGPoint(x: size.width / 2 + cos(angle) * (size.width - width - 32) / 2,
-                           y: size.height / 2 + sin(angle) * (size.height - height - 24) / 2)
+        let center = CGPoint(x: size.width / 2, y: size.height / 2)
+        if board.nodes.count == 1 { return [center] }
+        let horizontalRadius = (size.width - width - 32) / 2
+        let verticalRadius = (size.height - height - 24) / 2
+        let spacing = 2 * CGFloat.pi / CGFloat(max(1, board.nodes.count))
+        return board.nodes.indices.map { index in
+            let angle = CGFloat(index) * spacing - CGFloat.pi / 2
+            let x = center.x + cos(angle) * horizontalRadius
+            let y = center.y + sin(angle) * verticalRadius
+            return CGPoint(x: x, y: y)
         }
     }
 
