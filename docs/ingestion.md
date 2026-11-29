@@ -4,7 +4,7 @@
 
 ## As built (replaces the upload and sync design below)
 
-- Professors upload a video and optionally a slide PDF, 75 MB together. There is no transcript upload.
+- Professors upload a video up to 200 MB and an optional slide PDF up to 50 MB. There is no transcript upload.
 - After publishing, the `ingest` Edge Function transcribes the video with ElevenLabs Scribe from a signed URL. Saved cues are reused on retry.
 - Sync is text based: the transcript is cut into windows of about half the average time per slide (15 to 60 s), one small OpenAI model call assigns each window a slide, title and summary, and equal neighbours merge into segments. No video frames are sampled.
 - Slide text is read in the professor's browser with PDF.js. Slide images are not sent to the model.

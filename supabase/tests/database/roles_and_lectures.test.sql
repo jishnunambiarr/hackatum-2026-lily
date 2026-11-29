@@ -78,9 +78,9 @@ select throws_ok(
 set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-00000000000b","role":"authenticated"}';
 select throws_ok(
   $$ insert into public.lectures (title, video_type, video_bytes)
-     values ('Too big', 'video/mp4', 62914560) $$,
+     values ('Too big', 'video/mp4', 209715201) $$,
   '23514', null,
-  'a 60 MiB video is refused'
+  'a video over 200 MiB is refused'
 );
 select throws_ok(
   $$ insert into public.lectures (title, video_type, video_bytes)
@@ -203,8 +203,8 @@ select lives_ok(
 reset role;
 select is(
   public.lecture_storage_used(),
-  41943040::bigint + 2048 + 52428800,
-  'an open draft reserves the full 50 MiB video cap, not its smaller declared size'
+  41943040::bigint + 2048 + 209715200,
+  'an open draft reserves the full 200 MiB video cap, not its smaller declared size'
 );
 set local role authenticated;
 
@@ -229,22 +229,22 @@ select lives_ok(
 
 reset role;
 update public.lectures set published_at = now() where id = '00000000-0000-4000-8000-0000000000f2';
--- 90 MiB counted so far. 16 published 50 MiB lectures reach 890 MiB.
+-- 90 MiB counted so far. 13 published 50 MiB lectures reach 740 MiB.
 insert into public.lectures (owner, title, video_type, video_bytes, published_at)
 select '00000000-0000-4000-8000-00000000000b', 'Filler ' || n, 'video/webm', 52428800, now()
-from generate_series(1, 16) n;
+from generate_series(1, 13) n;
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-00000000000b","role":"authenticated"}';
 select throws_ok(
   $$ insert into public.lectures (title, video_type, video_bytes)
      values ('One too many', 'video/mp4', 31457280) $$,
-  'P0001', 'The lecture library is full. Each upload needs 50 MB free while it uploads. Delete a lecture to make room.',
-  'a draft whose 50 MiB reservation would pass the 900 MiB budget is refused'
+  'P0001', 'The lecture library is full. Delete a lecture to make room.',
+  'a draft whose 200 MiB reservation would pass the 900 MiB budget is refused'
 );
 reset role;
 select is(
   public.lecture_storage_used(),
-  943718400::bigint - 10485760 + 2048,
+  740::bigint * 1048576 + 2048,
   'a refused reservation leaves usage unchanged'
 );
 select is(

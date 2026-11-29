@@ -1,9 +1,8 @@
 // Upload checks shared by the professor page and the Node tests.
 // Keep the limits in sync with the lecture library and ingestion migrations.
 const MiB = 1024 * 1024;
-export const MAX_VIDEO_BYTES = 50 * MiB;
+export const MAX_VIDEO_BYTES = 200 * MiB;
 export const MAX_SLIDES_BYTES = 50 * MiB;
-export const MAX_LECTURE_BYTES = 75 * MiB;
 export const STORAGE_BUDGET_BYTES = 900 * MiB;
 
 const videoTypes = { mp4: "video/mp4", webm: "video/webm" };
@@ -42,7 +41,7 @@ export async function checkVideo(file) {
   if (!file.size) throw new UploadError("This video is empty.");
   if (file.size > MAX_VIDEO_BYTES)
     throw new UploadError(
-      `This video is ${formatBytes(file.size)}. Videos must be 50 MB or smaller. Compress it or upload a shorter excerpt.`,
+      `This video is ${formatBytes(file.size)}. Videos must be 200 MB or smaller. Compress it or upload a shorter excerpt.`,
     );
   const header = new Uint8Array(await file.slice(0, 12).arrayBuffer());
   const ascii = (from, to) => String.fromCharCode(...header.subarray(from, to));
@@ -62,18 +61,13 @@ export async function checkVideo(file) {
   return { type };
 }
 
-// Slides share the lecture's 75 MB with the video.
-export async function checkSlides(file, videoBytes) {
+export async function checkSlides(file) {
   if (extension(file.name) !== "pdf")
     throw new UploadError("Slides must be a .pdf file.");
   if (!file.size) throw new UploadError("These slides are empty.");
   if (file.size > MAX_SLIDES_BYTES)
     throw new UploadError(
       `These slides are ${formatBytes(file.size)}. A slide file must be 50 MB or smaller.`,
-    );
-  if (videoBytes + file.size > MAX_LECTURE_BYTES)
-    throw new UploadError(
-      `The video and slides are ${formatBytes(videoBytes + file.size)} together. A lecture must be 75 MB or smaller.`,
     );
   const header = new Uint8Array(await file.slice(0, 5).arrayBuffer());
   if (String.fromCharCode(...header) !== "%PDF-")

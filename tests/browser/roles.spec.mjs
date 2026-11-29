@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, truncateSync, writeFileSync } from "node:fs";
 import { fakeSupabase, signIn, supabaseUrl } from "./fake-supabase.mjs";
 
 test.use({ baseURL: "http://127.0.0.1:18788" });
@@ -157,7 +157,8 @@ test("uploads the player cannot use or the budget cannot hold are refused and le
 }, testInfo) => {
   // Large buffers are passed by path rather than over the Playwright protocol.
   const huge = testInfo.outputPath("huge.webm");
-  writeFileSync(huge, Buffer.concat([clip, Buffer.alloc(60 * MiB)]));
+  writeFileSync(huge, clip);
+  truncateSync(huge, 201 * MiB);
   const fake = await fakeSupabase(page, {
     users: [
       {
@@ -179,7 +180,7 @@ test("uploads the player cannot use or the budget cannot hold are refused and le
       null,
       "Choose an .mp4 or .webm video",
     ],
-    [huge, null, "This video is 60.0 MB. Videos must be 50 MB or smaller"],
+    [huge, null, "This video is 201.0 MB. Videos must be 200 MB or smaller"],
     [
       video("notes.mp4", Buffer.from("not a video"), ""),
       null,
@@ -206,7 +207,7 @@ test("uploads the player cannot use or the budget cannot hold are refused and le
     [
       video(),
       null,
-      "The lecture library is full. Each upload needs 50 MB free while it uploads.",
+      "The lecture library is full. Delete a lecture to make room.",
     ],
   ];
   for (const [file, slides, message] of cases) {

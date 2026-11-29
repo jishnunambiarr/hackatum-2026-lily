@@ -226,7 +226,7 @@ export async function uploadLecture(client, { title, video, slides }, say) {
     say("Checking the video…");
     const { type } = await checkVideo(video);
     await playsHere(video);
-    if (slides) await checkSlides(slides, video.size);
+    if (slides) await checkSlides(slides);
     const reserved = await client
       .from("lectures")
       .insert({

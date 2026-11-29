@@ -14,7 +14,7 @@ supabase db push
 This applies `supabase/migrations/20261129120000_roles_and_lecture_library.sql`. It creates:
 
 - the `profiles`, `admin_emails` and `lectures` tables, all with row-level security
-- two private Storage buckets: `lectures` (MP4 and WebM, 50 MiB per file) and `lecture-captions` (WebVTT, 1 MiB per file)
+- three private Storage buckets: `lectures` (MP4 and WebM, 200 MiB per file), `lecture-slides` (PDF, 50 MiB per file) and `lecture-captions` (WebVTT, 1 MiB per file)
 - the Storage policies and the functions the app calls
 
 Existing accounts get a profile without a role. They choose one the next time they sign in.
@@ -32,7 +32,7 @@ An account with that email becomes admin immediately, or when it is created late
 ## 3. Check project settings
 
 - **Authentication → Sign In / Providers:** keep public signups disabled and invite each demo user from **Authentication → Users**. Any invited user can choose *professor* at onboarding, so only invite people you trust to upload. To change someone afterwards, use the Users page.
-- **Storage → Settings:** the global upload limit must be at least 50 MB. The Free plan's limit is 50 MB.
+- **Storage → Settings:** the global upload limit must be at least 200 MiB. This requires a plan that supports files above 50 MB.
 - **Billing / Usage:** the app keeps the library under 900 MiB (about 944 MB), leaving headroom under the Free plan's 1 GB of Storage. To change the budget, edit `lecture_storage_budget()` in a new migration and `STORAGE_BUDGET_BYTES` in `worker/web/upload-checks.mjs`.
 
 ## 4. Configure the studio

@@ -134,7 +134,7 @@ export function Professor({ account, onChanged }) {
           <label className="file-drop">
             <FileVideo size={26} />
             <strong>Video</strong>
-            <span>MP4 or WebM · up to 50 MB</span>
+            <span>MP4 or WebM · up to 200 MB</span>
             <input
               id="upload-video"
               aria-label="Video"
@@ -147,7 +147,7 @@ export function Professor({ account, onChanged }) {
           <label className="file-drop compact">
             <FileText size={20} />
             <strong>Slides (optional)</strong>
-            <span>PDF · video and slides up to 75 MB</span>
+            <span>PDF · up to 50 MB</span>
             <input
               id="upload-slides"
               aria-label="Slides (optional)"

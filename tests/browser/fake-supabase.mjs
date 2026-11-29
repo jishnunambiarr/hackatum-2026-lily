@@ -61,8 +61,10 @@ export async function fakeSupabase(page, { users, usedBytes = 0 }) {
       (sum, l) =>
         sum +
         (l.published_at
-          ? l.video_bytes + (l.transcript_bytes ?? 0)
-          : 50 * MiB + (l.transcript_bytes ? MiB : 0)),
+          ? l.video_bytes + (l.transcript_bytes ?? 0) + (l.slides_bytes ?? 0)
+          : 200 * MiB +
+            (l.slides_bytes ? 50 * MiB : 0) +
+            (l.transcript_bytes ? MiB : 0)),
       0,
     );
 
@@ -216,14 +218,21 @@ export async function fakeSupabase(page, { users, usedBytes = 0 }) {
         const input = request.postDataJSON();
         if (
           !["video/mp4", "video/webm"].includes(input.video_type) ||
-          input.video_bytes > 50 * MiB ||
+          input.video_bytes > 200 * MiB ||
+          (input.slides_bytes ?? 0) > 50 * MiB ||
           (input.transcript_bytes ?? 0) > MiB
         )
           return fail(400, "violates check constraint", "23514");
-        if (used() + 50 * MiB + (input.transcript_bytes ? MiB : 0) > 900 * MiB)
+        if (
+          used() +
+            (input.slides_bytes ? 50 * MiB : 0) +
+            200 * MiB +
+            (input.transcript_bytes ? MiB : 0) >
+          900 * MiB
+        )
           return fail(
             400,
-            "The lecture library is full. Each upload needs 50 MB free while it uploads. Delete a lecture to make room.",
+            "The lecture library is full. Delete a lecture to make room.",
           );
         const lectureId =
           "00000000-0000-4000-9000-" +

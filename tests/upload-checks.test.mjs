@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import {
-  MAX_LECTURE_BYTES,
+  MAX_SLIDES_BYTES,
   MAX_VIDEO_BYTES,
   UploadError,
   checkSlides,
@@ -62,7 +62,7 @@ test("videos with the wrong format, contents or size are refused", async () => {
     [file([], "empty.webm"), /empty/],
     [
       file([new Uint8Array(MAX_VIDEO_BYTES + 1)], "huge.webm", "video/webm"),
-      /50 MB or smaller/,
+      /200 MB or smaller/,
     ],
   ];
   for (const [input, message] of cases)
@@ -73,7 +73,7 @@ test("videos with the wrong format, contents or size are refused", async () => {
     });
 });
 
-test("a 50 MB video is still within the limit", async () => {
+test("a 200 MB video is still within the limit", async () => {
   const exact = new Uint8Array(MAX_VIDEO_BYTES);
   exact.set(webm.subarray(0, 12));
   await assert.doesNotReject(checkVideo(file([exact], "exact.webm")));
@@ -86,19 +86,16 @@ test("slides must be a real PDF that fits with the video", async () => {
     return data;
   };
   await assert.doesNotReject(
-    checkSlides(file([pdf(100)], "week1.PDF"), 40 * 1024 * 1024),
+    checkSlides(file([pdf(MAX_SLIDES_BYTES)], "week1.PDF")),
   );
-  await assert.rejects(checkSlides(file([pdf(100)], "week1.pptx"), 1), /\.pdf/);
+  await assert.rejects(checkSlides(file([pdf(100)], "week1.pptx")), /\.pdf/);
   await assert.rejects(
-    checkSlides(file(["plain text"], "notes.pdf"), 1),
+    checkSlides(file(["plain text"], "notes.pdf")),
     /isn't a real PDF/,
   );
   await assert.rejects(
-    checkSlides(
-      file([pdf(MAX_LECTURE_BYTES - MAX_VIDEO_BYTES + 1)], "a.pdf"),
-      MAX_VIDEO_BYTES,
-    ),
-    /75 MB or smaller/,
+    checkSlides(file([pdf(MAX_SLIDES_BYTES + 1)], "a.pdf")),
+    /50 MB or smaller/,
   );
 });
 
