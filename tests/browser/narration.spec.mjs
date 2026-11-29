@@ -148,6 +148,7 @@ test("a late voice response cannot resume a cancelled explanation", async ({
   release();
   await expect(page.locator("#stop")).toBeHidden();
   await expect(page.locator("#narration-status")).toBeEmpty();
+  await expect(page.locator("#board")).toBeHidden();
   expect(await page.evaluate(() => window.clips.length)).toBe(0);
 });
 

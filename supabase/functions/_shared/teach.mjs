@@ -182,7 +182,14 @@ export async function teach(input, env, fetchModel = fetch, signal) {
   const responseFormat =
     model === defaultModel ? teachingResponseFormat : { type: "json_object" };
   const messages = [
-    { role: "system", content: prompt },
+    {
+      role: "system",
+      content:
+        input.whiteboard === true
+          ? prompt +
+            " The student requested a worked diagram. Use at least two narrated steps with board commands, building on existing nodes. Explain one relationship per step."
+          : prompt,
+    },
     {
       role: "user",
       content: [
@@ -258,6 +265,11 @@ export async function teach(input, env, fetchModel = fetch, signal) {
         if (step?.mark === null) delete step.mark;
       }
       validatePlan(plan, input.board);
+      if (input.whiteboard === true)
+        requireValue(
+          plan.steps.filter((step) => step.commands.length).length >= 2,
+          "Build a worked diagram across at least two steps with board commands.",
+        );
       return Response.json({ model, plan });
     } catch (error) {
       if (signal?.aborted) break;

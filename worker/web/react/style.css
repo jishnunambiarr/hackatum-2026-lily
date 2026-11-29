@@ -846,6 +846,25 @@ progress {
   backdrop-filter: blur(16px);
   box-shadow: 0 12px 55px #0007;
 }
+.voice-overlay {
+  width: min(480px, calc(100vw - 24px));
+  gap: 12px;
+}
+.voice-copy {
+  flex: 1;
+  min-width: 0;
+}
+.voice-copy p {
+  overflow-wrap: anywhere;
+  max-height: 24vh;
+  overflow-y: auto;
+}
+.voice-copy p:empty::before {
+  content: "Listening…";
+}
+.voice-copy small {
+  color: #d0c5df;
+}
 .recording-orb {
   display: grid;
   place-items: center;
@@ -1169,4 +1188,45 @@ progress {
 }
 .insights-page input[type="radio"] {
   accent-color: var(--accent);
+}
+#board.concept-board {
+  position: fixed;
+  z-index: 52;
+  left: 16px;
+  right: min(440px, 40vw);
+  bottom: 24px;
+  height: min(64dvh, 540px);
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--panel);
+  overflow: hidden;
+  padding: 0;
+}
+.concept-board header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 16px;
+}
+.concept-board #diagram {
+  position: relative;
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+}
+@media (max-width: 800px) {
+  #board.concept-board {
+    inset: 8px 8px auto;
+    height: 48dvh;
+  }
+}
+.concept-board header strong {
+  margin-right: auto;
+}
+#board.large-board {
+  inset: 12px;
+  height: auto;
+  margin: 0;
 }

@@ -30,7 +30,7 @@ export function createStudio({
     response.setHeader("cross-origin-resource-policy", "same-origin");
     response.setHeader(
       "content-security-policy",
-      `default-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'${connect}; media-src 'self' blob:${connect}; object-src 'none'; frame-ancestors 'none'; base-uri 'none'`,
+      `default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'${connect}; media-src 'self' blob:${connect}; object-src 'none'; frame-ancestors 'none'; base-uri 'none'`,
     );
     if (request.headers.host !== host)
       return json(403, { error: "Unknown host." });
