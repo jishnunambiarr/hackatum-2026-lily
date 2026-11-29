@@ -71,3 +71,15 @@ One row per continuous stretch of playback by one learner, written by the tutori
 ## Demo data
 
 [`supabase/seed-demo.sql`](../../supabase/seed-demo.sql) fills one lecture with 30 clearly synthetic students: questions clustered at a few moments with categories, follow-ups that flag one explanation, a logged change, and watch spans that drop off after the hardest part. Two moments have only two learners each, so the dashboard hides them and shows the note. Set `lily.demo_owner` to a professor's email (and optionally `lily.demo_lecture` to one of their lectures) before running it. Running it again replaces only the demo rows.
+
+## Producers
+
+Stage 3 of #31. Each is a standalone module; the `teach` handler and the player wire them in later (stage 4).
+
+| Module | What it writes | Rules |
+| --- | --- | --- |
+| [`record.mjs`](../../supabase/functions/_shared/record.mjs) `recordQuestion(env, { userId, lectureId, atSec, question, followUp })` | One `lecture_questions` row | A separate small model call (`LILY_INSIGHTS_MODEL_ID`) labels `topic`, `question_tag` and `category`. Labels that are too long, unknown or repeat the student's words are stored as null; a failed call still records the moment. The question itself and the account are never stored or logged. Never throws |
+| [`events`](../../supabase/functions/events/handler.mjs) function and [`collect.js`](../../worker/web/collect.js) `collectWatch(video, { lectureId, target })` | `lecture_watch_spans` rows | The collector sends event v1 `watch_span` batches every 30 s, when the page is hidden and on stop, retrying after server errors. The function verifies the session, checks with the caller's token that they can open the lecture, drops spans under a second, and derives the learner key itself |
+| [`cache.mjs`](../../supabase/functions/_shared/cache.mjs) `lookupAnswer(db, key)`, `storeAnswer(db, key, value)` | `answer_cache` rows (K8) | Only for a first explanation of a lecture moment: no history, selection, whiteboard or `fresh`. Scope `seg:<n>` or `win:<atSec rounded down to 30>`, `content_version` 1. Concurrent stores keep the first answer; a lookup counts the hit. Failures are misses |
+
+All three use the minimal PostgREST client in [`db.mjs`](../../supabase/functions/_shared/db.mjs), and nothing is recorded without `LILY_LEARNER_KEY_SECRET` and the service role key.

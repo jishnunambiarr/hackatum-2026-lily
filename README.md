@@ -60,6 +60,8 @@ The hosted website serves the student catalog and dedicated lecture pages. The b
 
 The insights dashboard counts learners by `learner_key`, a pseudonym the backend derives from the signed-in user and the lecture. In **Edge Functions → Secrets**, add `LILY_LEARNER_KEY_SECRET` with at least 32 random characters, for example from `openssl rand -hex 32`. Keep it out of the browser and Vercel, and don't change it: a new secret gives every learner a new key. Without it, nothing that needs a learner key is recorded. See the [insights spec](docs/specs/question-insights.md).
 
+Data reaches the dashboard through three server modules: `functions/_shared/record.mjs` records each lecture question with a topic, a neutral summary and a category from a small separate model call (`LILY_INSIGHTS_MODEL_ID`, default `gpt-5.4-mini`), the `events` function stores the spans `worker/web/collect.js` measures in the player, and `functions/_shared/cache.mjs` answers repeated questions from the answer cache. They write with the service role key Supabase gives every Edge Function. Deploy the collector endpoint with `supabase functions deploy events --project-ref YOUR_PROJECT_REF --use-api`.
+
 ## Configure Lily’s voice
 
 In the Supabase project, open **Edge Functions → Secrets** and add `ELEVENLABS_API_KEY` with a key that can use text-to-speech. Lily uses **Talia – Warm Soft Guide** by default. Set `ELEVENLABS_VOICE_ID` to another voice ID if you want to change it. Deploy the updated `teach` function from the repository root.
