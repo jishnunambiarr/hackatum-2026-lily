@@ -108,7 +108,7 @@ test("hosted build supports sign-in, session restoration, tutoring and sign-out"
   await page.route("**/sample.webm", (route) =>
     route.fulfill({ body: readFileSync(clip), contentType: "video/webm" }),
   );
-  const pageResponse = await page.goto("/");
+  const pageResponse = await page.goto("/#/library");
   expect(pageResponse.headers()["content-security-policy"]).toContain(
     "https://*.supabase.co",
   );

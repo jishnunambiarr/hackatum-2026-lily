@@ -1,3 +1,5 @@
+import { resolveMode } from "../_shared/modes.mjs";
+import { recordUsage } from "../_shared/usage.mjs";
 import { teach } from "../_shared/teach.mjs";
 import { buildContext } from "../_shared/context.mjs";
 import { createNarration } from "./narration.mjs";
@@ -72,18 +74,93 @@ export function createTeachHandler(env, fetchUpstream = fetch) {
       if (!narration) return error(503, "Lily’s voice is unavailable.");
       result = await narration.speak(input, user.id, request.signal);
     } else {
+      const db = {
+        async assignment(id) {
+          if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id))
+            throw Error("Invalid assignment");
+          const url = new URL("/rest/v1/assignments", env.SUPABASE_URL);
+          url.searchParams.set("id", "eq." + id);
+          url.searchParams.set("select", "kind");
+          const response = await fetchUpstream(url, {
+            headers: { authorization, apikey },
+            signal: AbortSignal.timeout(8000),
+          });
+          if (!response.ok) throw Error("Assignment unavailable");
+          const [row] = await response.json();
+
+          return row;
+        },
+        async lecture(id) {
+          const url = new URL("/rest/v1/lectures", env.SUPABASE_URL);
+          url.search = new URLSearchParams({ id: "eq." + id, select: "id" });
+          const response = await fetchUpstream(url, {
+            headers: { authorization, apikey },
+            signal: AbortSignal.timeout(8000),
+          });
+          return response.ok && (await response.json()).length === 1;
+        },
+        async record(body) {
+          const key = env.SUPABASE_SERVICE_ROLE_KEY;
+          if (!key) throw Error("Missing service key");
+          const response = await fetchUpstream(
+            new URL("/rest/v1/rpc/record_usage", env.SUPABASE_URL),
+            {
+              method: "POST",
+              headers: {
+                authorization: "Bearer " + key,
+                apikey: key,
+                "content-type": "application/json",
+              },
+              body: JSON.stringify(body),
+              signal: AbortSignal.timeout(3000),
+            },
+          );
+          if (!response.ok) throw Error("Usage unavailable");
+        },
+      };
+      let policy = { mode: "explain", rule: "" };
+      if (input?.context?.id) {
+        try {
+          policy = await resolveMode(db, input.context);
+        } catch {
+          return error(422, "Could not open the assignment for tutoring.");
+        }
+      }
       const signal = AbortSignal.any([
         request.signal,
         AbortSignal.timeout(55000),
       ]);
       // Read with the student's token, so row-level security decides access.
-      const context = await buildContext(input, {
-        supabaseUrl: env.SUPABASE_URL,
-        headers: { authorization, apikey },
-        fetchImpl: fetchUpstream,
+      const context =
+        policy.mode === "explain"
+          ? await buildContext(input, {
+              supabaseUrl: env.SUPABASE_URL,
+              headers: { authorization, apikey },
+              fetchImpl: fetchUpstream,
+              signal,
+            })
+          : null;
+      let usage;
+      result = await teach(
+        input,
+        env,
+        fetchUpstream,
         signal,
-      });
-      result = await teach(input, env, fetchUpstream, signal, context);
+        policy.rule,
+        policy.mode === "explain"
+          ? undefined
+          : (value) => {
+              usage = value;
+            },
+        context,
+      );
+      if (result.ok && usage)
+        await recordUsage(db, {
+          userId: user.id,
+          assignmentId: input.context.id,
+          mode: policy.mode,
+          meta: usage,
+        });
       if (narration && result.ok && input.voice === "elevenlabs") {
         const payload = await result.json();
         // Sign only validated narration. The model never supplies the authorization.

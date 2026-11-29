@@ -30,7 +30,7 @@ export function createStudio({
     response.setHeader("cross-origin-resource-policy", "same-origin");
     response.setHeader(
       "content-security-policy",
-      `default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'${connect}; media-src 'self' blob:${connect}; object-src 'none'; frame-ancestors 'none'; base-uri 'none'`,
+      `default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:${connect}; connect-src 'self'${connect}; media-src 'self' blob:${connect}; object-src 'none'; frame-ancestors 'none'; base-uri 'none'`,
     );
     if (request.headers.host !== host)
       return json(403, { error: "Unknown host." });
@@ -104,6 +104,9 @@ export function createStudio({
         env,
         provider,
         AbortSignal.any([abort.signal, AbortSignal.timeout(55000)]),
+        input.context?.id === "sample-paths"
+          ? "Guide the student through comparing tentative distances using the worksheet. Give a partial setup and ask a guiding question. Leave the final path to the student."
+          : "",
       );
       if (!response.destroyed) json(result.status, await result.json());
     } catch {

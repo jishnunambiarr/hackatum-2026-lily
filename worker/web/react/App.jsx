@@ -12,6 +12,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
 } from "lucide-react";
+import { CourseWorkspace } from "./CourseWorkspace.jsx";
 import { Account } from "./Account.jsx";
 import { useAccount, IconControl, Status } from "./ui.jsx";
 import { identity, can } from "../store.js";
@@ -26,9 +27,8 @@ import { Insights } from "./Insights.jsx";
 import { Chat } from "./Chat.jsx";
 const locationRoute = () => {
   const hash = location.hash.replace(/^#\/?/, "");
-  return hash === "" || hash === "studio" || hash === "main-content"
-    ? "library"
-    : hash;
+  if (!hash) return "courses";
+  return hash === "studio" || hash === "main-content" ? "library" : hash;
 };
 export function App() {
   const account = useAccount(),
@@ -59,7 +59,10 @@ export function App() {
   useEffect(() => {
     if (account.phase === "loading") return;
     const allowed = (name) =>
-      name === "professor" || name === "course" || name.startsWith("insights/")
+      name.startsWith("teach/") ||
+      name === "professor" ||
+      name === "course" ||
+      name.startsWith("insights/")
         ? can.upload(account)
         : name === "admin"
           ? can.admin(account)
@@ -147,8 +150,15 @@ export function App() {
   }
   const lecture = items.find((i) => i.id === id);
   const insightsRoute = route === "course" || route.startsWith("insights/");
-  const page =
-    insightsRoute && can.upload(account)
+  const coursework =
+    route === "courses" ||
+    route.startsWith("course/") ||
+    route.startsWith("assignment/") ||
+    (can.upload(account) &&
+      ["teach/courses", "teach/assignments"].includes(route));
+  const page = coursework
+    ? "coursework"
+    : insightsRoute && can.upload(account)
       ? "insights"
       : route === "professor" && can.upload(account)
         ? "professor"
@@ -160,11 +170,13 @@ export function App() {
   useEffect(() => {
     document.title = lecture
       ? lecture.title + " · Lily"
-      : (page === "library"
-          ? "Lecture library"
-          : page === "admin"
-            ? "Settings"
-            : "Uploads") + " · Lily";
+      : (page === "coursework"
+          ? "Courses"
+          : page === "library"
+            ? "Lecture library"
+            : page === "admin"
+              ? "Settings"
+              : "Uploads") + " · Lily";
   }, [lecture, page]);
   return (
     <>
@@ -172,7 +184,7 @@ export function App() {
         Skip to content
       </a>
       <header className="topbar">
-        <a href="#/library" className="brand" aria-label="Lily home">
+        <a href="#/courses" className="brand" aria-label="Lily home">
           <img src="/images/lily.png" alt="" />
           <span>
             lily<span className="brand-dot">.</span>
@@ -192,6 +204,32 @@ export function App() {
           </TextField.Slot>
         </TextField.Root>
         <div className="top-actions">
+          {coursework && (
+            <Tooltip content="Lecture library">
+              <a
+                href="#/library"
+                aria-label="Lecture library"
+                className="icon-link"
+              >
+                <Library size={19} />
+              </a>
+            </Tooltip>
+          )}
+          <Tooltip content="Courses">
+            <a className="icon-link" href="#/courses" aria-label="Courses">
+              <BookOpen size={19} />
+            </a>
+          </Tooltip>
+          {can.upload(account) && (
+            <a
+              className="icon-link"
+              href="#/teach/assignments"
+              aria-label="Teaching"
+              title="Teaching"
+            >
+              <CalendarDays size={19} />
+            </a>
+          )}
           {can.upload(account) && (
             <Tooltip content="Upload lectures">
               <a
@@ -219,7 +257,9 @@ export function App() {
           <Account />
         </div>
       </header>
-      <div className={`workspace ${sidebar ? "" : "sidebar-collapsed"}`}>
+      <div
+        className={`workspace ${coursework ? "course-shell" : ""} ${sidebar ? "" : "sidebar-collapsed"}`}
+      >
         <aside
           className={`sidebar ${page !== "library" ? "secondary-sidebar" : ""}`}
           aria-label="Library filters"
@@ -287,7 +327,14 @@ export function App() {
           )}
         </aside>
         <main id="main-content" tabIndex={-1}>
-          {page === "insights" ? (
+          {page === "coursework" ? (
+            <CourseWorkspace
+              key={accountId + route}
+              route={route}
+              account={account}
+              setStage={setStage}
+            />
+          ) : page === "insights" ? (
             <Insights key={accountId} account={account} route={route} />
           ) : page === "professor" ? (
             <Professor key={accountId} account={account} onChanged={refresh} />

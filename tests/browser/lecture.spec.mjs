@@ -34,7 +34,7 @@ test.beforeEach(async ({ page, request }) => {
       configurable: true,
     }),
   );
-  await page.goto("/");
+  await page.goto("/#/library");
 });
 async function selectClip(page) {
   await page.goto("/#/library");
@@ -436,4 +436,57 @@ test("automatic narration waits for the visible board reveal before advancing", 
     { startedUnder: first.narration, finishedUnder: first.narration },
     { startedUnder: second.narration, finishedUnder: second.narration },
   ]);
+});
+
+test("course plan opens a worksheet and Lily receives the annotated sheet", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page
+    .getByRole("link", { name: /Algorithms and data structures/ })
+    .click();
+  await page.getByRole("link", { name: /Continue assignment/ }).click();
+  const sheet = page.getByRole("img", { name: "Shortest paths problem sheet" });
+  await expect(sheet).toBeVisible();
+  const cleanFrame = await sheet.evaluate((img) => {
+    const canvas = document.createElement("canvas");
+    const ink = document.querySelector(".student-ink");
+    canvas.width = ink.width;
+    canvas.height = ink.height;
+    canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL("image/jpeg", 0.78).split(",")[1];
+  });
+  const { x, y } = await sheet.boundingBox();
+  await page.mouse.move(x + 30, y + 30);
+  await page.mouse.down();
+  await page.mouse.move(x + 120, y + 50);
+  await page.mouse.up();
+  await page.route("**/teach", (route) => {
+    expect(route.request().postDataJSON()).toMatchObject({
+      authorized: true,
+      context: { id: "sample-paths", kind: "assignment" },
+      frame: expect.stringMatching(/^\/9j\//),
+    });
+    expect(route.request().postDataJSON().frame).not.toBe(cleanFrame);
+    return route.fulfill({ json: { plan } });
+  });
+  await page.locator("#lily-launcher").click();
+  await page.locator("#question").fill("Which distances should I compare?");
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.locator("#ask").click();
+  await expect(page.locator(".chat-message.lily").first()).toContainText(
+    plan.steps[0].narration,
+  );
+  await page.getByRole("button", { name: "Close chat" }).click();
+  await page.getByRole("button", { name: "Clear your marks" }).click();
+  expect(
+    await page
+      .locator(".student-ink")
+      .evaluate((canvas) =>
+        canvas
+          .getContext("2d")
+          .getImageData(0, 0, canvas.width, canvas.height)
+          .data.some(Boolean),
+      ),
+  ).toBe(false);
 });

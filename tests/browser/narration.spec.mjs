@@ -80,7 +80,7 @@ async function openStudio(page, speak, mockAudio = true) {
   await page.route("**/narration-sample.webm", (route) =>
     route.fulfill({ body: readFileSync(clip), contentType: "video/webm" }),
   );
-  await page.goto("/");
+  await page.goto("/#/library");
   await signIn(page, "learner@example.test");
   await expect(page.locator("#signed-in-role")).toHaveText("Student");
   await page.getByRole("link", { name: /Narration sample/ }).click();
