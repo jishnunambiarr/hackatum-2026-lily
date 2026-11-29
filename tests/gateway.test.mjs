@@ -199,3 +199,32 @@ test("an invalid plan after the repair returns a drawing error", async () => {
   assert.equal(calls, 2);
   assert.match((await result.json()).error, /couldn't build a valid drawing/);
 });
+
+test("surrounding whitespace on the OpenAI key is removed while an invalid header value is rejected", async () => {
+  const corrected = await teach(
+    input,
+    { OPENAI_API_KEY: "  test\n" },
+    async (_, request) => {
+      assert.equal(request.headers.authorization, "Bearer test");
+      return Response.json({
+        choices: [{ message: { content: JSON.stringify(plan) } }],
+      });
+    },
+  );
+  assert.equal(corrected.status, 200);
+  const invalid = await teach(input, { OPENAI_API_KEY: "test\nkey" }, () =>
+    assert.fail("Invalid key reached the provider"),
+  );
+  assert.equal(invalid.status, 503);
+  assert.equal((await invalid.json()).code, "provider_key_format");
+});
+
+test("transport failures reveal a safe category without leaking upstream details", async () => {
+  const result = await teach(input, { OPENAI_API_KEY: "test" }, () => {
+    throw new TypeError("TLS failure: secret debug context");
+  });
+  assert.equal(result.status, 502);
+  const body = await result.json();
+  assert.equal(body.code, "provider_tls");
+  assert.doesNotMatch(body.error, /secret debug context/);
+});

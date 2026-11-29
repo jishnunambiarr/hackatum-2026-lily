@@ -170,11 +170,21 @@ export async function teach(input, env, fetchModel = fetch, signal) {
       { status: 400 },
     );
   }
-  if (!env.OPENAI_API_KEY)
+  const apiKey = env.OPENAI_API_KEY?.trim();
+  if (!apiKey)
     return Response.json(
       {
         error:
           "The studio needs an OpenAI API key configured on the tutoring backend.",
+      },
+      { status: 503 },
+    );
+  if (/[^!-~]/.test(apiKey))
+    return Response.json(
+      {
+        error:
+          "The tutoring API key contains invalid characters. Check OPENAI_API_KEY in Supabase.",
+        code: "provider_key_format",
       },
       { status: 503 },
     );
@@ -202,16 +212,16 @@ export async function teach(input, env, fetchModel = fetch, signal) {
     },
   ];
   for (let attempt = 0; attempt < 2; attempt++) {
-    let choice;
+    let response;
     try {
-      const response = await fetchModel(
+      response = await fetchModel(
         "https://api.openai.com/v1/chat/completions",
         {
           method: "POST",
           signal,
           headers: {
             "content-type": "application/json",
-            authorization: `Bearer ${env.OPENAI_API_KEY}`,
+            authorization: `Bearer ${apiKey}`,
           },
           body: JSON.stringify({
             model,
@@ -221,17 +231,42 @@ export async function teach(input, env, fetchModel = fetch, signal) {
           }),
         },
       );
-      if (!response.ok)
-        return Response.json(
-          {
-            error: `OpenAI returned HTTP ${response.status}. Check model access, API credits, or retry.`,
-          },
-          { status: 502 },
-        );
-      choice = (await response.json()).choices?.[0];
+    } catch (error) {
+      const detail = String(error?.message ?? "");
+      const code = signal?.aborted
+        ? "provider_timeout"
+        : /dns|lookup address|name resolution/i.test(detail)
+          ? "provider_dns"
+          : /tls|certificate/i.test(detail)
+            ? "provider_tls"
+            : /header|bytestring/i.test(detail)
+              ? "provider_header"
+              : "provider_connection";
+      return Response.json(
+        {
+          error: "Could not reach the tutoring model. Please try again.",
+          code,
+        },
+        { status: 502 },
+      );
+    }
+    if (!response.ok)
+      return Response.json(
+        {
+          error: `OpenAI returned HTTP ${response.status}. Check model access, API credits, or retry.`,
+        },
+        { status: 502 },
+      );
+    let choice;
+    try {
+      choice = (await response.json())?.choices?.[0];
     } catch {
       return Response.json(
-        { error: "Could not reach the tutoring model. Please try again." },
+        {
+          error:
+            "The tutoring model returned an unreadable response. Please try again.",
+          code: "provider_response",
+        },
         { status: 502 },
       );
     }
