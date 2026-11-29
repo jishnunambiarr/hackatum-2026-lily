@@ -1,0 +1,83 @@
+/* Design tokens: the only place colors, spacing, type and radii are defined.
+   Restyle the studio by editing these values. Another theme can override them
+   under a selector such as [data-theme="light"] without touching other files. */
+:root {
+  color-scheme: dark;
+
+  /* Surfaces and text */
+  --color-bg: #171c23;
+  --color-surface: #202630;
+  --color-surface-raised: #222936;
+  --color-surface-hover: #30364c;
+  --color-surface-sunken: #1b212a;
+  --color-surface-selected: #292b48;
+  --color-chat: #1e2430;
+  --color-bubble: #282f3b;
+  --color-text: #e5e8ee;
+  --color-text-muted: #a2aab8;
+  --color-text-selected: #d7d1ff;
+  --color-border: #303947;
+  --color-border-strong: #4b5668;
+
+  /* Accent and feedback */
+  --color-accent: #7054e8;
+  --color-accent-strong: #5335ed;
+  --color-accent-soft: #2d294a;
+  --color-accent-text: #c5baff;
+  --color-accent-border: #7361a5;
+  --color-on-accent: #ffffff;
+  --color-bubble-student: #5742b4;
+  --color-brand: #87b5e9;
+  --color-danger: #ff9b9b;
+  --color-danger-soft: #4a2530;
+  --color-focus: #baadff;
+
+  /* Overlays */
+  --color-scrim: rgb(0 0 0 / 0.78);
+  --color-overlay: rgb(32 26 53 / 0.93);
+  --color-glow: rgb(153 125 255 / 0.25);
+
+  /* Video and drawing (canvas code reads these through getComputedStyle) */
+  --color-stage: #10151e;
+  --color-ink: #ffdb52;
+  --color-ink-outline: #222222;
+  --color-board-surface: #f9f8fc;
+  --color-board-node: #e6f1eb;
+  --color-board-node-highlight: #ffe18b;
+  --color-board-line: #315748;
+  --color-board-text: #18261f;
+
+  /* Space */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+
+  /* Type */
+  --font-body: system-ui, sans-serif;
+  --text-xs: 13px;
+  --text-sm: 14px;
+  --text-md: 16px;
+  --text-lg: 18px;
+  --text-xl: 20px;
+  --text-title: 28px;
+  --text-brand: 36px;
+  --line-height: 1.5;
+
+  /* Shape */
+  --radius-sm: 7px;
+  --radius-md: 9px;
+  --radius-lg: 20px;
+  --radius-pill: 999px;
+  --shadow-popover: 0 10px 30px rgb(0 0 0 / 0.45);
+  --shadow-float: 0 20px 70px rgb(0 0 0 / 0.45);
+  --border-width: 1px;
+
+  /* Layout */
+  --content-width: 1800px;
+  --sidebar-width: 280px;
+  --control-height: 44px;
+}

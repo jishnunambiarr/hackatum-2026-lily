@@ -1,0 +1,137 @@
+/* App shell: top bar, account menu, sidebar and the page outlet. */
+.skip-link {
+  position: absolute;
+  top: -100px;
+  z-index: 100;
+  padding: var(--space-3);
+  background: var(--color-on-accent);
+  color: var(--color-accent-strong);
+}
+.skip-link:focus {
+  top: var(--space-2);
+  left: var(--space-2);
+}
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  padding: var(--space-5) var(--space-6);
+}
+.brand {
+  color: var(--color-brand);
+  font-size: var(--text-brand);
+  font-weight: 850;
+  letter-spacing: -2px;
+  line-height: 1;
+  text-decoration: none;
+}
+.brand span {
+  display: block;
+  margin-top: var(--space-2);
+  color: var(--color-accent-text);
+  font-size: 10px;
+  letter-spacing: 1.4px;
+}
+.search {
+  width: min(420px, 50%);
+}
+.search input {
+  width: 100%;
+}
+.account-menu {
+  position: relative;
+  margin-left: auto;
+}
+.account-menu[open] {
+  z-index: 70;
+}
+.account-menu > summary {
+  padding: var(--space-3) var(--space-5);
+  border-radius: var(--radius-pill);
+  background: var(--color-accent-strong);
+  color: var(--color-on-accent);
+  font-weight: 650;
+  list-style: none;
+}
+.account-menu > summary::-webkit-details-marker {
+  display: none;
+}
+.account-menu input {
+  width: 100%;
+}
+.workspace {
+  display: grid;
+  grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+  gap: var(--space-7);
+  max-width: var(--content-width);
+  margin: auto;
+  padding: var(--space-5) var(--space-6) var(--space-7);
+}
+.sidebar {
+  min-width: 0;
+}
+.view-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-bottom: var(--space-5);
+}
+.view-links a {
+  color: var(--color-accent-text);
+}
+.view-links a[aria-current="page"] {
+  font-weight: 600;
+  text-decoration: none;
+}
+.filters h2 {
+  font-size: var(--text-lg);
+}
+.filters select {
+  width: 100%;
+  margin-bottom: var(--space-5);
+}
+.filters nav {
+  padding-top: var(--space-5);
+  border-top: var(--border-width) solid var(--color-border);
+}
+#main-content {
+  min-width: 0;
+}
+#main-content:focus {
+  outline: none;
+}
+@media (max-width: 1150px) {
+  .workspace {
+    grid-template-columns: 230px minmax(0, 1fr);
+    gap: var(--space-6);
+  }
+}
+@media (max-width: 760px) {
+  .topbar {
+    flex-wrap: wrap;
+    gap: var(--space-4);
+    padding: var(--space-4);
+  }
+  .search {
+    order: 3;
+    width: 100%;
+  }
+  .workspace {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-5);
+    padding: var(--space-4) var(--space-4) var(--space-7);
+  }
+  /* Filters only matter on the library; small screens drop them elsewhere. */
+  body:not([data-route="library"]) .filters {
+    display: none;
+  }
+  .filters .choice-list {
+    display: flex;
+    overflow: auto;
+    padding-bottom: var(--space-2);
+  }
+  .filters .choice {
+    flex: 0 0 auto;
+    max-width: 230px;
+  }
+}

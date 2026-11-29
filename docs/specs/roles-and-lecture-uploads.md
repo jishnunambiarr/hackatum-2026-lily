@@ -6,7 +6,7 @@ After signing in, every user is a **student**, **professor** or **admin**. On fi
 
 ## Upload rules
 
-| Rule | Browser ([upload-checks.mjs](../../worker/web/upload-checks.mjs), [professor.js](../../worker/web/professor.js)) | Supabase ([migration](../../supabase/migrations/20261129120000_roles_and_lecture_library.sql)) |
+| Rule | Browser ([upload-checks.mjs](../../worker/web/upload-checks.mjs), [data/lectures.js](../../worker/web/data/lectures.js)) | Supabase ([migration](../../supabase/migrations/20261129120000_roles_and_lecture_library.sql)) |
 | --- | --- | --- |
 | Video is `.mp4` or `.webm` | Extension, reported type, file signature, and a test load in the browser | `video_type` check, bucket allowed MIME types |
 | Video ≤ 50 MiB | Size check | Column check, bucket file size limit |

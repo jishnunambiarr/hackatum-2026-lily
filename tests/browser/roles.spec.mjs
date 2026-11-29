@@ -54,7 +54,7 @@ test("a new user onboards as a student and gets no professor tools", async ({
   // Typing the address does not open the professor page for a student.
   await page.goto("/#professor");
   await expect(page.locator("#professor-view")).toBeHidden();
-  await expect(page.locator("#studio-view")).toBeVisible();
+  await expect(page.locator("#library-page")).toBeVisible();
   await page.reload();
   await expect(page.locator("#signed-in-role")).toHaveText("Student");
   await expect(onboarding).toBeHidden();
@@ -126,7 +126,7 @@ test("a professor uploads a lecture with a transcript that students can play and
 
   await page.getByRole("button", { name: "Sign out" }).click();
   await signIn(page, "student@example.test");
-  await expect(page.locator("#studio-view")).toBeVisible();
+  await expect(page.locator("#library-page")).toBeVisible();
   await page.getByRole("link", { name: /Week 1 – Vectors/ }).click();
   await expect(
     page.getByRole("heading", { name: "Week 1 – Vectors" }),
@@ -155,7 +155,7 @@ test("a professor uploads a lecture with a transcript that students can play and
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page.locator("#library-page")).toBeVisible();
   await expect(page.locator("#recording-grid a")).toHaveCount(6);
-  expect(await page.locator("video").getAttribute("src")).toBeNull();
+  await expect(page.locator("video")).toHaveCount(0);
 });
 
 test("uploads the player cannot use or the budget cannot hold are refused and leave nothing behind", async ({
@@ -308,7 +308,7 @@ test("signing out while a lecture is still opening never shows it", async ({
   await signing.fallback();
   await signed;
   await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 200)));
-  expect(await page.locator("video").getAttribute("src")).toBeNull();
+  await expect(page.locator("video")).toHaveCount(0);
   await expect(page.locator("#library-page")).toBeVisible();
   await expect(page.locator("#lecture-page")).toBeHidden();
 });

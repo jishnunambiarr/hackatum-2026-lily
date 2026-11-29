@@ -258,3 +258,25 @@ test("closing chat cancels pending answers", async ({ page }) => {
     "idle",
   );
 });
+
+test("pages mount one at a time, deep links survive reload and protected pages redirect", async ({
+  page,
+}) => {
+  await selectClip(page);
+  const lecture = page.url();
+  await expect(page.locator("#library-page")).toHaveCount(0);
+  await page.reload();
+  await expect(
+    page.getByRole("heading", { name: "Synthetic lecture" }).first(),
+  ).toBeVisible();
+  await page.getByRole("link", { name: "Back to lecture library" }).click();
+  await expect(page.locator("#lecture-page")).toHaveCount(0);
+  await page.goBack();
+  await expect(page).toHaveURL(lecture);
+  await expect(page.locator("#lecture-page")).toBeVisible();
+  for (const path of ["/#/professor", "/#/admin", "/#/nowhere"]) {
+    await page.goto(path);
+    await expect(page).toHaveURL(/#\/library$/);
+    await expect(page.locator("#library-page")).toBeVisible();
+  }
+});

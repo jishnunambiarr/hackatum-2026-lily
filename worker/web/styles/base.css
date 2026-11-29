@@ -1,0 +1,101 @@
+/* Reset and typography. Values come from tokens.css. */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+[hidden] {
+  display: none !important;
+}
+body {
+  margin: 0;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-body);
+  font-size: var(--text-md);
+  line-height: var(--line-height);
+}
+a {
+  color: inherit;
+}
+button,
+input,
+select,
+summary {
+  font: inherit;
+}
+/* Plain form controls look right even without a component class. */
+button,
+input,
+select {
+  min-height: var(--control-height);
+  padding: var(--space-2) var(--space-4);
+  border: var(--border-width) solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: inherit;
+}
+input {
+  min-width: 0;
+}
+button,
+select,
+summary {
+  cursor: pointer;
+}
+button:hover:not(:disabled) {
+  background: var(--color-surface-hover);
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+summary {
+  min-height: var(--control-height);
+  padding: var(--space-3) 0;
+}
+:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 3px;
+}
+h1,
+h2,
+h3,
+p {
+  margin-top: 0;
+}
+h1 {
+  margin-bottom: var(--space-3);
+  font-size: var(--text-title);
+  line-height: 1.3;
+}
+h2 {
+  margin-bottom: var(--space-4);
+  font-size: var(--text-xl);
+  line-height: 1.4;
+}
+h1,
+h2,
+p {
+  overflow-wrap: anywhere;
+}
+img,
+video,
+canvas {
+  max-width: 100%;
+}
+pre {
+  overflow-x: auto;
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-stage);
+  font-size: var(--text-xs);
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}

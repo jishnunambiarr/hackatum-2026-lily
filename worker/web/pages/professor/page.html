@@ -1,0 +1,56 @@
+<section id="professor-view">
+  <header class="page-header">
+    <h1>Professor uploads</h1>
+    <p>
+      Add a lecture for every signed-in student. Use an
+      <strong>.mp4</strong> (H.264 video, AAC audio) or
+      <strong>.webm</strong> video up to <strong>50 MB</strong>, with an
+      optional <strong>.vtt</strong> or <strong>.srt</strong> transcript up to
+      <strong>1 MB</strong>. The transcript appears as captions in the player.
+    </p>
+  </header>
+  <p id="storage-usage" class="status"></p>
+  <form id="upload-form" class="stack card upload-form">
+    <label class="field"
+      >Title
+      <input
+        id="upload-title"
+        class="input"
+        maxlength="200"
+        placeholder="Defaults to the video's filename"
+    /></label>
+    <label class="field"
+      >Video
+      <input
+        id="upload-video"
+        type="file"
+        accept=".mp4,.webm,video/mp4,video/webm"
+        required
+    /></label>
+    <label class="field"
+      >Transcript (optional)
+      <input id="upload-transcript" type="file" accept=".vtt,.srt"
+    /></label>
+    <div class="row">
+      <button id="upload-submit" class="btn btn-primary" type="submit">
+        <span data-icon="upload"></span> Upload lecture
+      </button>
+    </div>
+  </form>
+  <p id="upload-status" class="status" role="status"></p>
+  <details>
+    <summary>Video too large?</summary>
+    <p>
+      50 MB holds about 10–15 minutes of 720p slides. Upload an excerpt or
+      compress the video with <a href="https://ffmpeg.org/">ffmpeg</a>:
+    </p>
+    <pre><code>ffmpeg -i lecture.mov -vf scale=-2:720 -c:v libx264 -crf 28 -preset slow -c:a aac -b:a 64k lecture.mp4</code></pre>
+  </details>
+  <section class="section" aria-labelledby="my-lectures-heading">
+    <h2 id="my-lectures-heading">Your lectures</h2>
+    <p id="my-lectures-empty" class="empty-state">
+      You haven't uploaded any lectures yet.
+    </p>
+    <ul id="my-lectures" class="item-list"></ul>
+  </section>
+</section>

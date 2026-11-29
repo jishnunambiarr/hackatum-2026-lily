@@ -1,7 +1,14 @@
-export function createDrawing(ink, panel, diagram) {
-  const ctx = ink.getContext("2d");
+// Ink on the lecture frame and the whiteboard diagram. The ink canvas belongs
+// to the lecture page, so it is attached and detached as pages change.
+const token = (name) =>
+  getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+
+export function createDrawing(panel, diagram) {
+  let ink = null;
+  let ctx = null;
   let board = { nodes: [], arrows: [] };
   function paint(mark, progress) {
+    if (!ink) return;
     const w = ink.width,
       h = ink.height;
     ctx.clearRect(0, 0, w, h);
@@ -35,10 +42,10 @@ export function createDrawing(ink, panel, diagram) {
       }
     }
     ctx.lineCap = "round";
-    ctx.strokeStyle = "#222";
+    ctx.strokeStyle = token("--color-ink-outline");
     ctx.lineWidth = 7;
     ctx.stroke();
-    ctx.strokeStyle = "#ffdb52";
+    ctx.strokeStyle = token("--color-ink");
     ctx.lineWidth = 3.5;
     ctx.stroke();
   }
@@ -72,9 +79,9 @@ export function createDrawing(ink, panel, diagram) {
         ];
       }),
     );
-    g.font = "16px system-ui";
+    g.font = "16px " + token("--font-body");
     g.textAlign = "center";
-    g.strokeStyle = "#315748";
+    g.strokeStyle = token("--color-board-line");
     for (const edge of board.arrows) {
       const [x, y] = positions.get(edge.from),
         [tx, ty] = positions.get(edge.to);
@@ -101,7 +108,7 @@ export function createDrawing(ink, panel, diagram) {
           );
         }
       g.stroke();
-      g.fillStyle = "#262823";
+      g.fillStyle = token("--color-board-text");
       if (fraction === 1) g.fillText(edge.text, (x + tx) / 2, (y + ty) / 2 - 7);
     }
     for (const node of board.nodes) {
@@ -111,9 +118,13 @@ export function createDrawing(ink, panel, diagram) {
       )
         ? progress
         : 1;
-      g.fillStyle = node.highlighted ? "#ffe18b" : "#e6f1eb";
+      g.fillStyle = token(
+        node.highlighted
+          ? "--color-board-node-highlight"
+          : "--color-board-node",
+      );
       g.fillRect(x - 70, y - 18, 140, 36);
-      g.fillStyle = "#18261f";
+      g.fillStyle = token("--color-board-text");
       g.fillText(node.text, x, y + 5, 132);
       g.globalAlpha = 1;
     }
@@ -124,11 +135,16 @@ export function createDrawing(ink, panel, diagram) {
   }
 
   function clearInk() {
-    ctx.clearRect(0, 0, ink.width, ink.height);
+    ctx?.clearRect(0, 0, ink.width, ink.height);
   }
   return {
+    attach(canvas) {
+      ink = canvas;
+      ctx = canvas?.getContext("2d") ?? null;
+    },
     scene: () => board,
     resize(width, height) {
+      if (!ink) return;
       ink.width = width;
       ink.height = height;
     },

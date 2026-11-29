@@ -1,0 +1,25 @@
+<section id="lecture-page" aria-labelledby="title">
+  <a href="#/library" class="back-link">Back to lecture library</a>
+  <p id="lecture-course" class="muted"></p>
+  <h1 id="title" tabindex="-1"></h1>
+  <p id="lecture-meta" class="muted"></p>
+  <div id="stage" class="stage">
+    <video
+      id="video"
+      aria-label="Lecture video"
+      controls
+      controlslist="nofullscreen"
+      disablepictureinpicture
+      playsinline
+    ></video>
+    <canvas id="ink" aria-hidden="true"></canvas>
+    <div id="empty" class="stage-empty" hidden>
+      <img id="lecture-poster" src="/images/library.svg" alt="" />
+      <div>
+        <span class="badge">Demo lecture</span>
+        <h2>Recording coming soon</h2>
+      </div>
+    </div>
+  </div>
+  <p id="media-status" class="muted" role="status"></p>
+</section>

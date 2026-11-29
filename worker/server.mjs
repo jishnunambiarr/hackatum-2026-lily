@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import http from "node:http";
 import { readSupabaseConfig } from "./studio-config.mjs";
+import { webFile } from "./web-files.mjs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { teach } from "../supabase/functions/_shared/teach.mjs";
@@ -11,30 +12,7 @@ import {
   uploadLecture,
 } from "./library.mjs";
 
-const pages = new Map([
-  ["/", ["index.html", "text/html"]],
-  ["/lecture.js", ["lecture.js", "text/javascript"]],
-  ["/drawing.js", ["drawing.js", "text/javascript"]],
-  ["/narration.js", ["narration.js", "text/javascript"]],
-  ["/voice-input.js", ["voice-input.js", "text/javascript"]],
-  ["/images/lily.png", ["images/lily.png", "image/png"]],
-  ["/lecture.css", ["lecture.css", "text/css"]],
-  ["/auth.js", ["auth.js", "text/javascript"]],
-  ["/professor.js", ["professor.js", "text/javascript"]],
-  ["/upload-checks.mjs", ["upload-checks.mjs", "text/javascript"]],
-  ["/catalog.json", ["catalog.json", "application/json"]],
-]);
-for (const name of [
-  "ai",
-  "calculus",
-  "systems",
-  "learning",
-  "algebra",
-  "networks",
-  "library",
-]) {
-  pages.set(`/images/${name}.svg`, [`images/${name}.svg`, "image/svg+xml"]);
-}
+const webRoot = new URL("./web/", import.meta.url);
 
 export function createStudio({
   library = resolve(".lily-library"),
@@ -77,12 +55,17 @@ export function createStudio({
         });
         return response.end(content);
       }
-      if (request.method === "GET" && pages.has(request.url)) {
-        const [name, type] = pages.get(request.url);
-        const content = await readFile(
-          new URL("./web/" + name, import.meta.url),
-        );
-        response.writeHead(200, { "content-type": type + "; charset=utf-8" });
+      const page = request.method === "GET" && webFile(webRoot, request.url);
+      if (page) {
+        let content;
+        try {
+          content = await readFile(page.path);
+        } catch (error) {
+          if (error.code === "ENOENT" || error.code === "EISDIR")
+            return json(404, { error: "Unknown route." });
+          throw error;
+        }
+        response.writeHead(200, { "content-type": page.type });
         return response.end(content);
       }
       // With Supabase configured, lectures live in Supabase Storage behind roles.
