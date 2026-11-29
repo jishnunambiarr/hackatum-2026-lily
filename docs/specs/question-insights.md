@@ -83,3 +83,21 @@ Stage 3 of #31. Each is a standalone module; the `teach` handler and the player 
 | [`cache.mjs`](../../supabase/functions/_shared/cache.mjs) `lookupAnswer(db, key)`, `storeAnswer(db, key, value)` | `answer_cache` rows (K8) | Only for a first explanation of a lecture moment: no history, selection, whiteboard or `fresh`. Scope `seg:<n>` or `win:<atSec rounded down to 30>`, `content_version` 1. Concurrent stores keep the first answer; a lookup counts the hit. Failures are misses |
 
 All three use the minimal PostgREST client in [`db.mjs`](../../supabase/functions/_shared/db.mjs), and nothing is recorded without `LILY_LEARNER_KEY_SECRET` and the service role key.
+
+## Wiring (stage 4)
+
+[`teach/lecture-insights.mjs`](../../supabase/functions/teach/lecture-insights.mjs) runs around every teach request that names a lecture with `context: { kind: "lecture", id, atSec }`:
+
+1. With the caller's token it reads the lecture, so row-level security decides access. A lecture they cannot open, a non-UUID id, a missing `atSec` or a request without consent is taught as before, with nothing looked up or recorded.
+2. A cacheable request (no history, selection, whiteboard or `fresh`) that sends `acceptCached: true` is answered from the cache when a similar question was answered in the same scope: `{ cached: true, mode: "explain", answer, citations }`, with no teaching model call. Clients that do not send it always get a teaching plan, because today's chat cannot show a text answer.
+3. After a successful answer, and on every cache hit, the question is recorded after the response (`EdgeRuntime.waitUntil`). A follow-up is a request with history. A new cacheable answer is stored for the next student.
+
+`createTeachHandler(env, fetch, { buildContext })` uses the lecture context builder when it is passed: Lily gets the context, and the cache scope becomes `seg:<segmentSeq>` instead of the 30-second window.
+
+### Handoffs to ingestion
+
+| Step | Who | What to add |
+| --- | --- | --- |
+| 4.2 | Player | `const stop = collectWatch(video, { lectureId, target: { url: supabaseUrl + "/functions/v1/events", headers: () => ({ apikey, authorization: "Bearer " + accessToken }) } })` when a lecture loads, and `stop()` when it unloads |
+| 4.3 | `teach/handler.mjs` merge with the context builder | Pass the builder into the stage 4 flow: `const context = await (options.buildContext ?? buildContext)(input, …)` |
+| 4.4 | Chat and `tutor.js` | Send `acceptCached: true`, show `{ cached: true, answer, citations }` as a text answer with its citation chips, and an **Explain again** button that asks again with `fresh: true` |

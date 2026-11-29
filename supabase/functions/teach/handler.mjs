@@ -1,11 +1,16 @@
 import { teach } from "../_shared/teach.mjs";
+import { createLectureInsights } from "./lecture-insights.mjs";
 import { createNarration } from "./narration.mjs";
 
 const maxBodyBytes = 2_500_000;
 const bearerJwt = /^Bearer ey[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/i;
 
-export function createTeachHandler(env, fetchUpstream = fetch) {
+// options.waitUntil runs recording after the response (EdgeRuntime.waitUntil by
+// default). options.buildContext, once the lecture context builder exists,
+// gives Lily the lecture and the cache its segment scope.
+export function createTeachHandler(env, fetchUpstream = fetch, options = {}) {
   const narration = createNarration(env, fetchUpstream);
+  const insights = createLectureInsights(env, fetchUpstream, options);
   return async (request) => {
     // Cross-origin browser calls send a bearer token with credentials omitted.
     const headers = {
@@ -71,12 +76,32 @@ export function createTeachHandler(env, fetchUpstream = fetch) {
       if (!narration) return error(503, "Lily’s voice is unavailable.");
       result = await narration.speak(input, user.id, request.signal);
     } else {
-      result = await teach(
-        input,
-        env,
-        fetchUpstream,
-        AbortSignal.any([request.signal, AbortSignal.timeout(55000)]),
-      );
+      const signal = AbortSignal.any([
+        request.signal,
+        AbortSignal.timeout(55000),
+      ]);
+      const lecture = await insights.open(input, {
+        userId: user.id,
+        authorization,
+        apikey,
+        signal,
+      });
+      const context = options.buildContext
+        ? await options.buildContext(input, {
+            supabaseUrl: env.SUPABASE_URL,
+            headers: { authorization, apikey },
+            fetchImpl: fetchUpstream,
+            signal,
+          })
+        : undefined;
+      const cached = await lecture.cached(context);
+      if (cached) {
+        for (const [name, value] of Object.entries(headers))
+          cached.headers.set(name, value);
+        return cached;
+      }
+      result = await teach(input, env, fetchUpstream, signal, context);
+      await lecture.answered(result, context);
       if (narration && result.ok && input.voice === "elevenlabs") {
         const payload = await result.json();
         // Sign only validated narration. The model never supplies the authorization.
