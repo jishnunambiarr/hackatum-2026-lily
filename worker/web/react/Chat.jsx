@@ -12,6 +12,7 @@ import {
   PanelsTopLeft,
 } from "lucide-react";
 import { IconControl } from "./ui.jsx";
+import { BoardHandle } from "./BoardHandle.jsx";
 import { createTutor } from "./tutor.js";
 import { connectVoice } from "../voice-input.js";
 const ConceptBoard = React.lazy(() => import("./ConceptBoard.jsx"));
@@ -382,7 +383,7 @@ export function Chat({ stage, sessionKey, target }) {
           aria-label="Concept whiteboard"
         >
           <header>
-            <strong>Whiteboard</strong>
+            <BoardHandle expanded={largeBoard} />
             <IconControl
               label={largeBoard ? "Reduce whiteboard" : "Expand whiteboard"}
               onClick={() => setLargeBoard((v) => !v)}
@@ -397,7 +398,7 @@ export function Chat({ stage, sessionKey, target }) {
             </IconControl>
           </header>
           <React.Suspense fallback={<p>Opening board…</p>}>
-            <ConceptBoard board={board} />
+            <ConceptBoard board={board} active={active} />
           </React.Suspense>
         </aside>
       )}

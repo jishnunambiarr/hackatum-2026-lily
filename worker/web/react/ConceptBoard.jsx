@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Tldraw, createShapeId, toRichText } from "tldraw";
 import { getAssetUrlsByImport } from "@tldraw/assets/imports.vite";
 import "tldraw/tldraw.css";
@@ -6,10 +6,12 @@ import "tldraw/tldraw.css";
 const assetUrls = getAssetUrlsByImport();
 const nodeId = (id) => createShapeId("concept-" + id);
 
-export default function ConceptBoard({ board }) {
+export default function ConceptBoard({ board, active }) {
   const [editor, setEditor] = useState(null);
+  const mascot = useRef(null);
   useEffect(() => {
     if (!editor) return;
+    const changed = [];
     editor.run(
       () => {
         editor.updateInstanceState({ isReadonly: false });
@@ -25,8 +27,16 @@ export default function ConceptBoard({ board }) {
               size: "s",
               font: "sans",
             };
-            if (editor.getShape(id))
-              editor.updateShape({ id, type: "geo", props });
+            const existing = editor.getShape(id);
+            if (
+              existing &&
+              existing.props.color === props.color &&
+              JSON.stringify(existing.props.richText) ===
+                JSON.stringify(props.richText)
+            )
+              return;
+            changed.push(id);
+            if (existing) editor.updateShape({ id, type: "geo", props });
             else
               editor.createShape({
                 id,
@@ -39,6 +49,7 @@ export default function ConceptBoard({ board }) {
           board.arrows.forEach(({ from, to, text }) => {
             const id = createShapeId("edge-" + from.length + "-" + from + to);
             if (editor.getShape(id)) return;
+            changed.push(id);
             editor.createShape({
               id,
               type: "arrow",
@@ -61,14 +72,66 @@ export default function ConceptBoard({ board }) {
               })),
             );
           });
-          editor.zoomToFit({ inset: 24 });
+          const bounds = editor.getCurrentPageBounds();
+          if (bounds && !editor.getViewportPageBounds().contains(bounds))
+            editor.zoomToFit({ inset: 48 });
+          else if (board.nodes.length === 1)
+            editor.zoomToFit({ inset: 48, targetZoom: 1 });
         } finally {
           editor.updateInstanceState({ isReadonly: true });
         }
       },
       { history: "ignore" },
     );
-  }, [editor, board]);
+    if (
+      !active ||
+      !changed.length ||
+      matchMedia("(prefers-reduced-motion: reduce)").matches
+    )
+      return;
+    const sprite = mascot.current,
+      container = sprite.parentElement;
+    let frame,
+      start = null;
+    const touched = new Set();
+    function draw(now) {
+      start ??= now;
+      const progress = Math.min(1, (now - start) / 650) * changed.length;
+      const origin = container.getBoundingClientRect();
+      for (const [index, id] of changed.entries()) {
+        const shape = container.querySelector(
+          '[data-shape-id="' + CSS.escape(id) + '"]',
+        );
+        if (!shape) continue;
+        const fraction = Math.max(0, Math.min(1, progress - index));
+        touched.add(shape);
+        shape.style.clipPath =
+          fraction === 1 ? "" : "inset(0 " + (1 - fraction) * 100 + "% 0 0)";
+        if (progress >= index && progress < index + 1) {
+          const rect = shape.getBoundingClientRect();
+          sprite.hidden = false;
+          sprite.style.transform =
+            "translate(" +
+            (rect.left - origin.left + fraction * rect.width - 12) +
+            "px," +
+            (rect.top -
+              origin.top +
+              rect.height / 2 -
+              30 +
+              3 * Math.sin(fraction * 10)) +
+            "px)";
+        }
+      }
+      if (progress < changed.length) frame = requestAnimationFrame(draw);
+      else sprite.hidden = true;
+    }
+    frame = requestAnimationFrame(draw);
+    return () => {
+      cancelAnimationFrame(frame);
+      sprite.hidden = true;
+      for (const shape of touched) shape.style.clipPath = "";
+    };
+  }, [editor, board, active]);
   return (
     <div id="diagram" aria-label={board.nodes.map((n) => n.text).join(", ")}>
       <Tldraw
@@ -81,6 +144,13 @@ export default function ConceptBoard({ board }) {
           editor.updateInstanceState({ isReadonly: true });
           setEditor(editor);
         }}
+      />
+      <img
+        className="board-lily"
+        ref={mascot}
+        hidden
+        src="/images/lily.png"
+        alt=""
       />
     </div>
   );

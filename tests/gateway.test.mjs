@@ -200,7 +200,7 @@ test("an invalid plan after the repair returns a drawing error", async () => {
   assert.match((await result.json()).error, /couldn't build a valid drawing/);
 });
 
-test("an explicit whiteboard request repairs an overlay-only answer", async () => {
+test("an explicit whiteboard request repairs an overlay-only answer and removes mixed marks", async () => {
   const overlay = {
     ...plan,
     steps: [
@@ -211,6 +211,10 @@ test("an explicit whiteboard request repairs an overlay-only answer", async () =
       },
     ],
   };
+  const mixed = {
+    ...plan,
+    steps: plan.steps.map((step) => ({ ...step, mark: overlay.steps[0].mark })),
+  };
   let calls = 0;
   const result = await teach(
     { ...input, whiteboard: true },
@@ -220,7 +224,7 @@ test("an explicit whiteboard request repairs an overlay-only answer", async () =
         choices: [
           {
             message: {
-              content: JSON.stringify(++calls === 1 ? overlay : plan),
+              content: JSON.stringify(++calls === 1 ? overlay : mixed),
             },
           },
         ],
@@ -228,4 +232,5 @@ test("an explicit whiteboard request repairs an overlay-only answer", async () =
   );
   assert.equal(result.status, 200);
   assert.equal(calls, 2);
+  assert.deepEqual((await result.json()).plan, plan);
 });

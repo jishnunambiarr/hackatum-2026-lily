@@ -187,7 +187,7 @@ export async function teach(input, env, fetchModel = fetch, signal) {
       content:
         input.whiteboard === true
           ? prompt +
-            " The student requested a worked diagram. Use at least two narrated steps with board commands, building on existing nodes. Explain one relationship per step."
+            " The student requested a dedicated whiteboard. Leave all video marks null. Use at least two narrated steps with board commands, building on existing nodes. Explain one relationship per step."
           : prompt,
     },
     {
@@ -262,7 +262,7 @@ export async function teach(input, env, fetchModel = fetch, signal) {
         raw.replace(/^`{3}(?:json)?\s*/i, "").replace(/\s*`{3}$/, ""),
       );
       for (const step of plan.steps) {
-        if (step?.mark === null) delete step.mark;
+        if (input.whiteboard === true || step?.mark === null) delete step.mark;
       }
       validatePlan(plan, input.board);
       if (input.whiteboard === true)
