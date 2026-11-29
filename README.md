@@ -2,6 +2,8 @@
 
 Lily is a browser-based tutor for recorded university lectures. An instructor adds a video to the studio library. A learner opens it, asks about a moment, and sees Lily circle or underline the relevant part of the paused frame. When the explanation needs its own diagram, Lily opens a whiteboard and builds it alongside the narration.
 
+Where the product is heading: [product spec](docs/specs/product-spec.md), [pages blueprint](docs/specs/pages.md) and [architecture](docs/architecture.md), both drafts under discussion.
+
 ## Run locally
 
 Use Node.js 22.12 or newer and run `npm ci`. Copy [.env.example](.env.example) to `.env` at the repository root and set `OPENAI_API_KEY` to your own OpenAI API key. Set `LILY_MODEL_ID` if you use a different vision-capable chat completions model with JSON output support. Restart the server after changing the file.
