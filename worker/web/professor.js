@@ -6,6 +6,8 @@ import {
   readTranscript,
   titleFromFilename,
 } from "./upload-checks.mjs";
+import { leaveInsights, showInsights } from "./insights.js";
+import { showCourse } from "./course-insights.js";
 
 const el = (id) => document.getElementById(id);
 const videoBucket = "lectures";
@@ -14,11 +16,20 @@ const views = {
   studio: el("studio-view"),
   professor: el("professor-view"),
   admin: el("admin-view"),
+  insights: el("insights-view"),
+  course: el("course-view"),
 };
 const canUpload = (state) =>
   state?.mode === "supabase" && ["professor", "admin"].includes(state.role);
 const isAdmin = (state) => state?.mode === "supabase" && state.role === "admin";
-const allowed = { studio: () => true, professor: canUpload, admin: isAdmin };
+const allowed = {
+  studio: () => true,
+  professor: canUpload,
+  admin: isAdmin,
+  // Postgres checks that the viewer owns the lecture or is an admin.
+  insights: canUpload,
+  course: canUpload,
+};
 const roleNames = {
   student: "Student",
   professor: "Professor",
@@ -65,19 +76,27 @@ export function mountRoleViews({ onLibraryChanged, onLeaveStudio }) {
   const uploadStatus = el("upload-status");
 
   function route() {
-    let name = location.hash.slice(1) || "studio";
+    // #insights/<lecture id> carries the lecture after the view name.
+    let [name, lectureId] = (location.hash.slice(1) || "studio").split("/");
+    if (name === "insights" && !lectureId) name = "professor";
     if (!views[name] || !allowed[name](state)) name = "studio";
     for (const [key, view] of Object.entries(views)) view.hidden = key !== name;
     for (const link of el("view-links").querySelectorAll("a"))
-      if (link.getAttribute("href") === "#" + name)
+      if (
+        link.getAttribute("href") ===
+        "#" + (["insights", "course"].includes(name) ? "professor" : name)
+      )
         link.setAttribute("aria-current", "page");
       else link.removeAttribute("aria-current");
     if (name !== "studio") onLeaveStudio();
+    if (name !== "insights") leaveInsights();
     if (name === "professor") refreshProfessor();
     if (name === "admin") {
       el("admin-status").textContent = "";
       refreshAdmin();
     }
+    if (name === "insights") showInsights(state.client, lectureId);
+    if (name === "course") showCourse(state.client, state.user.id);
   }
   window.addEventListener("hashchange", route);
 
@@ -130,7 +149,18 @@ export function mountRoleViews({ onLibraryChanged, onLeaveStudio }) {
         onLibraryChanged();
         refreshProfessor();
       };
-      item.append(label, " ", remove);
+      item.append(label, " ");
+      if (lecture.published_at) {
+        const insights = document.createElement("a");
+        insights.href = "#insights/" + lecture.id;
+        insights.textContent = "Insights";
+        insights.setAttribute(
+          "aria-label",
+          "Question insights for " + lecture.title,
+        );
+        item.append(insights, " ");
+      }
+      item.append(remove);
       list.append(item);
     }
   }
