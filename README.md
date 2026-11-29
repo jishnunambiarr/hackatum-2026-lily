@@ -47,6 +47,16 @@ With Supabase configured, the hosted website serves the role-based lecture libra
 
 With Supabase configured, each user is a student, professor or admin. Professors upload lectures (MP4 or WebM up to 50 MB, with an optional `.vtt` or `.srt` transcript) to a private Storage bucket from **Professor uploads**. Students watch them with captions. Admins change roles from **Users**. Apply the migration and add admin emails as described in the [deployment notes](docs/deploy-supabase-roles.md). The [feature spec](docs/specs/roles-and-lecture-uploads.md) lists the limits and how each one is enforced.
 
+## Configure Lily’s voice
+
+In the Supabase project, open **Edge Functions → Secrets** and add `ELEVENLABS_API_KEY` with a key that can use text-to-speech. Lily uses **Talia – Warm Soft Guide** by default. Set `ELEVENLABS_VOICE_ID` to another voice ID if you want to change it. Deploy the updated `teach` function from the repository root.
+
+```sh
+supabase functions deploy teach --project-ref YOUR_PROJECT_REF --use-api
+```
+
+The hosted website needs the matching browser update. ElevenLabs receives one validated narration step at a time. Lily uses browser speech if the key is absent. A voice request or playback error leaves the caption and Next step available. See the [narration spec](docs/specs/elevenlabs-narration.md).
+
 ## Verify and contribute
 
 ```sh
