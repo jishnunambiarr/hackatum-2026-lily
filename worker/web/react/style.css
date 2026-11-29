@@ -872,6 +872,20 @@ progress {
 .professor-sample h3 {
   margin: 12px 0 4px;
 }
+.professor-sample-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.professor-course-tools {
+  margin-top: 24px;
+}
+.professor-course-tools summary {
+  cursor: pointer;
+}
+.professor-course-tools > .course-space {
+  margin-top: 16px;
+}
 .professor-demo-recording {
   display: flex;
   flex-wrap: wrap;

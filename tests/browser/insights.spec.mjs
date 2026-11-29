@@ -490,7 +490,9 @@ test("the professor dashboard sample uses bundled data and no analytics requests
   await expect(card).toContainText("Sample data");
   await expect(card).toContainText("24");
   await expect(card).toContainText("30");
-  await page.getByRole("link", { name: "Open sample dashboard" }).click();
+  const analytics = card.getByRole("link", { name: "Sample analytics" });
+  await expect(analytics).toHaveText("");
+  await analytics.click();
   await expect(page.getByText("Sample data", { exact: true })).toBeVisible();
   await expect(
     page.getByRole("heading", { name: /shortest paths with Dijkstra/i }),

@@ -8,13 +8,12 @@ import {
 } from "lucide-react";
 import { Button } from "@radix-ui/themes";
 import { loadWorkspace, rows } from "../data/courses.js";
-import { can } from "../store.js";
 import "./courses.css";
 
-import { Teaching } from "./TeachingPage.jsx";
+import { CourseManagement } from "./CourseManagement.jsx";
 import { Worksheet } from "./AssignmentPage.jsx";
 import { useLoad, Resource } from "./CourseControls.jsx";
-export function CourseWorkspace({ route, account, setStage }) {
+export function CourseWorkspace({ route, account, setStage, manage = false }) {
   const [revision, refresh] = useState(0),
     [browse, setBrowse] = useState(false),
     [message, setMessage] = useState(""),
@@ -38,9 +37,11 @@ export function CourseWorkspace({ route, account, setStage }) {
     }
   }
   if (!data) return <p role="status">{error || "Loading courses…"}</p>;
+  const status = <p role="status">{message}</p>;
+  if (manage)
+    return <CourseManagement {...{ account, data, save, busy, status }} />;
   const course = data.courses.find((c) => c.id === route.split("/")[1]),
     assignment = data.assignments.find((a) => a.id === route.split("/")[1]);
-  const status = <p role="status">{message}</p>;
   if (route === "courses") {
     const showAll = browse || data.sample,
       visible = data.courses.filter(
@@ -118,8 +119,6 @@ export function CourseWorkspace({ route, account, setStage }) {
       </section>
     );
   }
-  if (route.startsWith("teach/") && can.upload(account))
-    return <Teaching {...{ account, data, save, busy, status, route }} />;
   if (route.startsWith("assignment/") && assignment)
     return (
       <Worksheet

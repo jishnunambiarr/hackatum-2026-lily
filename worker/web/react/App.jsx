@@ -29,10 +29,12 @@ import { SampleSlide } from "./SampleSlide.jsx";
 import { Landing, Login, NotFound } from "./PublicPages.jsx";
 // Anything else is a mistyped address.
 const knownRoute =
-  /^(welcome|login|library|courses|course|professor|admin|sample-slide|(course|assignment|lecture|teach|insights)\/.*)$/;
+  /^(welcome|login|library|courses|course|professor|admin|sample-slide|(course|assignment|lecture|insights)\/.*)$/;
 const locationRoute = () => {
   const hash = location.hash.replace(/^#\/?/, "");
   if (!hash) return "welcome";
+  if (hash === "teach/assignments" || hash === "teach/courses")
+    return "professor";
   return hash === "studio" || hash === "main-content" ? "library" : hash;
 };
 export function App() {
@@ -64,10 +66,7 @@ export function App() {
   useEffect(() => {
     if (account.phase === "loading") return;
     const allowed = (name) =>
-      name.startsWith("teach/") ||
-      name === "professor" ||
-      name === "course" ||
-      name.startsWith("insights/")
+      name === "professor" || name === "course" || name.startsWith("insights/")
         ? can.upload(account)
         : name === "admin"
           ? can.admin(account)
@@ -169,9 +168,7 @@ export function App() {
   const coursework =
     route === "courses" ||
     route.startsWith("course/") ||
-    route.startsWith("assignment/") ||
-    (can.upload(account) &&
-      ["teach/courses", "teach/assignments"].includes(route));
+    route.startsWith("assignment/");
   const page =
     route === "sample-slide"
       ? "sample-slide"
@@ -258,16 +255,6 @@ export function App() {
               <BookOpen size={19} />
             </a>
           </Tooltip>
-          {can.upload(account) && (
-            <a
-              className="icon-link"
-              href="#/teach/assignments"
-              aria-label="Teaching"
-              title="Teaching"
-            >
-              <CalendarDays size={19} />
-            </a>
-          )}
           {can.upload(account) && (
             <Tooltip content="Upload lectures">
               <a

@@ -8,6 +8,7 @@ import {
   Trash2,
   Users,
   ShieldCheck,
+  ChartColumn,
 } from "lucide-react";
 import {
   listMyLectures,
@@ -23,13 +24,24 @@ import {
   STORAGE_BUDGET_BYTES,
 } from "../upload-checks.mjs";
 import { IconControl, Status } from "./ui.jsx";
+import { CourseWorkspace } from "./CourseWorkspace.jsx";
 const demoLecture = sampleInsights();
+function SampleAnalyticsLink() {
+  return (
+    <IconControl asChild label="Sample analytics" variant="soft">
+      <a href={"#insights/" + sampleInsightsId}>
+        <ChartColumn size={18} aria-hidden="true" />
+      </a>
+    </IconControl>
+  );
+}
 export function Professor({ account, onChanged, demoRecording }) {
   const [items, setItems] = useState([]),
     [usage, setUsage] = useState(null),
     [status, setStatus] = useState(""),
     [busy, setBusy] = useState(false),
-    [version, setVersion] = useState(0);
+    [version, setVersion] = useState(0),
+    [courseToolsOpen, setCourseToolsOpen] = useState(false);
   const alive = useRef(true);
   useEffect(() => {
     alive.current = true;
@@ -186,11 +198,7 @@ export function Professor({ account, onChanged, demoRecording }) {
           <h2>Your lectures</h2>
           <div className="lecture-insights-links">
             <a href="#course">Course overview</a>
-            {items.length > 0 && (
-              <a href={"#insights/" + sampleInsightsId}>
-                Open sample dashboard
-              </a>
-            )}
+            {items.length > 0 && <SampleAnalyticsLink />}
           </div>
           {demoRecording && (
             <article className="surface professor-demo-recording">
@@ -216,7 +224,10 @@ export function Professor({ account, onChanged, demoRecording }) {
                 You haven't uploaded any lectures yet.
               </p>
               <article className="surface professor-sample">
-                <Badge variant="soft">Sample data</Badge>
+                <div className="professor-sample-header">
+                  <Badge variant="soft">Sample data</Badge>
+                  <SampleAnalyticsLink />
+                </div>
                 <h3>{demoLecture.title}</h3>
                 <p className="muted">Algorithms and data structures</p>
                 <dl>
@@ -229,11 +240,6 @@ export function Professor({ account, onChanged, demoRecording }) {
                     <dd>{demoLecture.questions.length}</dd>
                   </div>
                 </dl>
-                <Button asChild variant="soft">
-                  <a href={"#insights/" + sampleInsightsId}>
-                    Open sample dashboard
-                  </a>
-                </Button>
               </article>
             </>
           )}
@@ -291,6 +297,13 @@ export function Professor({ account, onChanged, demoRecording }) {
           </ul>
         </div>
       </div>
+      <details
+        className="surface professor-course-tools"
+        onToggle={(event) => setCourseToolsOpen(event.currentTarget.open)}
+      >
+        <summary>Courses and assignments</summary>
+        {courseToolsOpen && <CourseWorkspace account={account} manage />}
+      </details>
     </section>
   );
 }
