@@ -202,3 +202,92 @@ nav select {
 #account-status:empty {
   display: none;
 }
+
+#view-links:not([hidden]) {
+  display: flex;
+  gap: 16px;
+  margin-right: auto;
+  margin-left: 24px;
+}
+#view-links a {
+  color: #315748;
+}
+#view-links a[aria-current="page"] {
+  font-weight: 600;
+  text-decoration: none;
+}
+.badge:not(:empty) {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: #e6f1eb;
+  font-size: 14px;
+}
+#onboarding {
+  max-width: 60ch;
+}
+#onboarding h2 {
+  margin: 0 0 4px;
+  font:
+    400 24px Georgia,
+    serif;
+}
+.stack {
+  display: grid;
+  gap: 14px;
+  max-width: 34rem;
+}
+.stack label {
+  display: grid;
+  gap: 4px;
+  font-weight: 600;
+}
+.stack input:not([type="file"]),
+td select {
+  padding: 8px;
+  border: 1px solid #aeb6aa;
+  border-radius: 6px;
+  font: inherit;
+}
+#upload-submit {
+  background: #315748;
+  color: white;
+}
+#upload-status:empty,
+#storage-usage:empty,
+#admin-status:empty {
+  display: none;
+}
+pre {
+  overflow-x: auto;
+  padding: 12px;
+  border-radius: 8px;
+  background: #19211e;
+  color: #f6f4ef;
+  font-size: 13px;
+}
+#my-lectures {
+  padding-left: 20px;
+}
+#my-lectures li {
+  margin: 6px 0;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+th,
+td {
+  padding: 8px;
+  border-bottom: 1px solid #d5d8cc;
+  text-align: left;
+}
+@media (max-width: 570px) {
+  header {
+    flex-wrap: wrap;
+  }
+  #view-links:not([hidden]) {
+    order: 3;
+    flex-basis: 100%;
+    margin: 0;
+  }
+}

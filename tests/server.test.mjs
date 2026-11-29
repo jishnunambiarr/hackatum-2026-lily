@@ -114,12 +114,27 @@ test("Supabase configuration exposes only public settings and disables the local
   const config = await fetch(base + "/studio-config.json");
   assert.deepEqual(await config.json(), {
     auth: { url: "https://lily-test.supabase.co", key: "sb_publishable_test" },
-    localLibrary: true,
+    localLibrary: false,
   });
   assert.match(
     config.headers.get("content-security-policy"),
     /connect-src 'self' https:\/\/lily-test\.supabase\.co;/,
   );
+  assert.match(
+    config.headers.get("content-security-policy"),
+    /media-src 'self' blob: https:\/\/lily-test\.supabase\.co;/,
+  );
+  for (const [method, path] of [
+    ["GET", "/lectures"],
+    ["GET", "/lectures/00000000-0000-4000-8000-000000000000"],
+    ["POST", "/lectures"],
+  ]) {
+    const lectures = await fetch(base + path, {
+      method,
+      headers: { origin: base, "x-lily-client": "lecture-web" },
+    });
+    assert.equal(lectures.status, 404, method + " " + path);
+  }
   const result = await fetch(base + "/teach", {
     method: "POST",
     headers: {

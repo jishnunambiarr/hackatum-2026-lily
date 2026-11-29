@@ -55,6 +55,13 @@ test("hosted build supports sign-in, session restoration, tutoring and sign-out"
         },
       });
     }
+    if (path === "/rest/v1/profiles")
+      return route.fulfill({
+        headers: authHeaders,
+        json: [{ role: "student" }],
+      });
+    if (path === "/rest/v1/lectures")
+      return route.fulfill({ headers: authHeaders, json: [] });
     if (path === "/auth/v1/logout")
       return route.fulfill({ status: 204, headers: authHeaders });
     if (path === "/functions/v1/teach") {

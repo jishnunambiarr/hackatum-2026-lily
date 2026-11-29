@@ -16,6 +16,8 @@ const pages = new Map([
   ["/lecture.js", ["lecture.js", "text/javascript"]],
   ["/lecture.css", ["lecture.css", "text/css"]],
   ["/auth.js", ["auth.js", "text/javascript"]],
+  ["/professor.js", ["professor.js", "text/javascript"]],
+  ["/upload-checks.mjs", ["upload-checks.mjs", "text/javascript"]],
 ]);
 
 export function createStudio({
@@ -36,13 +38,13 @@ export function createStudio({
     response.setHeader("cross-origin-resource-policy", "same-origin");
     response.setHeader(
       "content-security-policy",
-      `default-src 'self'; connect-src 'self'${connect}; media-src 'self' blob:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'`,
+      `default-src 'self'; connect-src 'self'${connect}; media-src 'self' blob:${connect}; object-src 'none'; frame-ancestors 'none'; base-uri 'none'`,
     );
     if (request.headers.host !== host)
       return json(403, { error: "Unknown host." });
     try {
       if (request.method === "GET" && request.url === "/studio-config.json")
-        return json(200, { auth: authConfig, localLibrary: true });
+        return json(200, { auth: authConfig, localLibrary: !authConfig });
       if (
         request.method === "GET" &&
         request.url === "/vendor/supabase.js" &&
@@ -67,6 +69,12 @@ export function createStudio({
         response.writeHead(200, { "content-type": type + "; charset=utf-8" });
         return response.end(content);
       }
+      // With Supabase configured, lectures live in Supabase Storage behind roles.
+      // The unauthenticated local library would bypass them.
+      if (authConfig && /^\/lectures(?:\/|$)/.test(request.url))
+        return json(404, {
+          error: "Lectures are served from Supabase in this studio.",
+        });
       if (request.method === "GET" && request.url === "/lectures")
         return json(200, await listLectures(library));
       const id = request.url.slice("/lectures/".length);
