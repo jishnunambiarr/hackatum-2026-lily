@@ -41,6 +41,7 @@ export async function fakeSupabase(page, { users, usedBytes = 0 }) {
     })),
     lectures: [],
     objects: new Map(),
+    cues: new Map(),
     // Buckets whose next remove() call fails, to exercise retries.
     failRemovals: new Set(),
     calls: [],
@@ -173,6 +174,23 @@ export async function fakeSupabase(page, { users, usedBytes = 0 }) {
       item.published_at = new Date().toISOString();
       return reply(200, item);
     }
+    if (path === "/functions/v1/ingest") {
+      const { lectureId } = request.postDataJSON();
+      const item = state.lectures.find((l) => l.id === lectureId);
+      item.lecture_ingestions = { status: "ready", error: null };
+      state.cues.set(lectureId, [
+        { start_sec: 0, end_sec: 1, body: "Vectors have direction" },
+        { start_sec: 1, end_sec: 2, body: "and length" },
+      ]);
+      return reply(200, { status: "ready" });
+    }
+    if (path === "/rest/v1/lecture_cues")
+      return reply(
+        200,
+        state.cues.get(
+          url.searchParams.get("lecture_id")?.replace("eq.", ""),
+        ) ?? [],
+      );
     if (path === "/rest/v1/lectures") {
       const id = url.searchParams.get("id")?.replace("eq.", "");
       const owner = url.searchParams.get("owner")?.replace("eq.", "");
@@ -237,7 +255,7 @@ export async function fakeSupabase(page, { users, usedBytes = 0 }) {
     }
 
     const storage =
-      /^\/storage\/v1\/object\/(sign\/)?(lectures|lecture-captions)\/?(.*)$/.exec(
+      /^\/storage\/v1\/object\/(sign\/)?(lectures|lecture-captions|lecture-slides)\/?(.*)$/.exec(
         path,
       );
     if (storage) {

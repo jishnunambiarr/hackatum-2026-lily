@@ -155,7 +155,7 @@ export function createTutor(getTarget, ui) {
     }
     if (!sharing) {
       sharing = window.confirm(
-        "Share the current lecture frame, your question, the diagram and recent dialogue with OpenAI? When voice is available, Lily’s narration is also shared with ElevenLabs for playback.",
+        "Share the current lecture frame, the transcript and slide text up to this moment, your question, the diagram and recent dialogue with OpenAI? When voice is available, Lily’s narration is also shared with ElevenLabs for playback.",
       );
       if (!sharing) return;
     }
@@ -191,6 +191,13 @@ export function createTutor(getTarget, ui) {
           whiteboard,
           voice: "elevenlabs",
           question,
+          context: stage.lectureId
+            ? {
+                kind: "lecture",
+                id: stage.lectureId,
+                atSec: Math.round(video.currentTime * 10) / 10,
+              }
+            : undefined,
           frame: still.toDataURL("image/jpeg", 0.78).split(",")[1],
           board: drawing.scene(),
           history,
@@ -200,6 +207,13 @@ export function createTutor(getTarget, ui) {
       if (id !== turn) return;
       if (!response.ok) throw Error(result.error);
       remember("Student: " + question);
+      if (result.citations?.length)
+        ui.message(
+          "Looking at " +
+            result.citations
+              .map((c) => c.label + (c.page ? ` (slide ${c.page})` : ""))
+              .join(", "),
+        );
       present(result.plan, result.voiceGrants, id, whiteboard);
     } catch (error) {
       if (id === turn) {

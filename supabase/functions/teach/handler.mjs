@@ -1,4 +1,5 @@
 import { teach } from "../_shared/teach.mjs";
+import { buildContext } from "../_shared/context.mjs";
 import { createNarration } from "./narration.mjs";
 
 const maxBodyBytes = 2_500_000;
@@ -71,12 +72,18 @@ export function createTeachHandler(env, fetchUpstream = fetch) {
       if (!narration) return error(503, "Lily’s voice is unavailable.");
       result = await narration.speak(input, user.id, request.signal);
     } else {
-      result = await teach(
-        input,
-        env,
-        fetchUpstream,
-        AbortSignal.any([request.signal, AbortSignal.timeout(55000)]),
-      );
+      const signal = AbortSignal.any([
+        request.signal,
+        AbortSignal.timeout(55000),
+      ]);
+      // Read with the student's token, so row-level security decides access.
+      const context = await buildContext(input, {
+        supabaseUrl: env.SUPABASE_URL,
+        headers: { authorization, apikey },
+        fetchImpl: fetchUpstream,
+        signal,
+      });
+      result = await teach(input, env, fetchUpstream, signal, context);
       if (narration && result.ok && input.voice === "elevenlabs") {
         const payload = await result.json();
         // Sign only validated narration. The model never supplies the authorization.

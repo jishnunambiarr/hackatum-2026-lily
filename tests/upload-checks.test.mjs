@@ -2,13 +2,13 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import {
-  MAX_TRANSCRIPT_BYTES,
+  MAX_LECTURE_BYTES,
   MAX_VIDEO_BYTES,
   UploadError,
+  checkSlides,
   checkVideo,
-  readTranscript,
+  cuesToVtt,
   titleFromFilename,
-  toWebVtt,
 } from "../worker/web/upload-checks.mjs";
 
 const webm = await readFile(
@@ -79,51 +79,34 @@ test("a 50 MB video is still within the limit", async () => {
   await assert.doesNotReject(checkVideo(file([exact], "exact.webm")));
 });
 
-test("WebVTT transcripts are validated and kept", () => {
-  const vtt =
-    "﻿WEBVTT - Week 1\r\n\r\n1\r\n00:00.000 --> 00:02.500 align:start\r\nVectors\r\n\r\n01:00:00.000 --> 01:00:01.000\r\nEnd";
+test("slides must be a real PDF that fits with the video", async () => {
+  const pdf = (bytes) => {
+    const data = new Uint8Array(bytes);
+    data.set(Buffer.from("%PDF-1.7"));
+    return data;
+  };
+  await assert.doesNotReject(
+    checkSlides(file([pdf(100)], "week1.PDF"), 40 * 1024 * 1024),
+  );
+  await assert.rejects(checkSlides(file([pdf(100)], "week1.pptx"), 1), /\.pdf/);
+  await assert.rejects(
+    checkSlides(file(["plain text"], "notes.pdf"), 1),
+    /isn't a real PDF/,
+  );
+  await assert.rejects(
+    checkSlides(
+      file([pdf(MAX_LECTURE_BYTES - MAX_VIDEO_BYTES + 1)], "a.pdf"),
+      MAX_VIDEO_BYTES,
+    ),
+    /75 MB or smaller/,
+  );
+});
+
+test("generated cues become WebVTT captions", () => {
   assert.equal(
-    toWebVtt("week1.VTT", vtt),
-    "WEBVTT - Week 1\n\n1\n00:00.000 --> 00:02.500 align:start\nVectors\n\n01:00:00.000 --> 01:00:01.000\nEnd\n",
+    cuesToVtt([{ start_sec: 1603, end_sec: "1608.5", body: "A --> B" }]),
+    "WEBVTT\n\n00:26:43.000 --> 00:26:48.500\nA -> B\n",
   );
-});
-
-test("SubRip transcripts are converted to WebVTT", () => {
-  const srt =
-    "1\n00:00:01,000 --> 00:00:02,000\nFirst line\nsecond line\n\n2\n0:00:03,250 --> 0:00:04,000\nA --> B\n\n";
-  assert.equal(
-    toWebVtt("week1.srt", srt),
-    "WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nFirst line\nsecond line\n\n00:00:03.250 --> 00:00:04.000\nA -> B\n",
-  );
-});
-
-test("unparseable transcripts are refused with the reason", () => {
-  const cases = [
-    ["notes.txt", "WEBVTT\n\n00:00.000 --> 00:01.000\nHi", /\.vtt or \.srt/],
-    ["a.vtt", "00:00.000 --> 00:01.000\nHi", /must start with a "WEBVTT"/],
-    ["a.vtt", "WEBVTT\n\nJust some text", /no timed captions/],
-    [
-      "a.vtt",
-      "WEBVTT\n\n00:00.000 --> 0:01\nHi",
-      /Line 3 .* invalid timestamp/,
-    ],
-    ["a.vtt", "WEBVTT\n\n00:05.000 --> 00:01.000\nHi", /invalid timestamp/],
-    ["a.srt", "1\n00:00:01 --> 00:00:02\nHi", /Caption 1 .* valid timestamp/],
-    ["a.srt", "1\n00:00:01,000 --> 00:00:02,000\n", /Caption 1 .* text/],
-    ["a.srt", "1\n00:00:03,000 --> 00:00:02,000\nHi", /ends before it starts/],
-    ["a.srt", "\n\n", /no timed captions/],
-  ];
-  for (const [name, text, message] of cases)
-    assert.throws(() => toWebVtt(name, text), message, name + ": " + text);
-});
-
-test("transcripts over 1 MB are refused before parsing", async () => {
-  const big = file([new Uint8Array(MAX_TRANSCRIPT_BYTES + 1)], "big.vtt");
-  await assert.rejects(readTranscript(big), /1 MB or smaller/);
-  const blob = await readTranscript(
-    file(["WEBVTT\n\n00:00.000 --> 00:01.000\nHi\n"], "ok.vtt"),
-  );
-  assert.equal(blob.type, "text/vtt");
 });
 
 test("titles default to the filename without its extension", () => {

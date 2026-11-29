@@ -14,6 +14,7 @@ import {
   uploadLecture,
   deleteLecture,
 } from "../data/lectures.js";
+import { processLecture } from "../ingest/process.js";
 import {
   formatBytes,
   titleFromFilename,
@@ -55,14 +56,14 @@ export function Professor({ account, onChanged }) {
     const form = e.currentTarget,
       data = new FormData(form),
       video = data.get("video"),
-      transcript = data.get("transcript");
+      slides = data.get("slides");
     setBusy(true);
     setStatus("");
     const title = data.get("title").trim() || titleFromFilename(video.name);
     try {
-      await uploadLecture(
+      const { warning } = await uploadLecture(
         account.client,
-        { title, video, transcript: transcript.size ? transcript : null },
+        { title, video, slides: slides.size ? slides : null },
         (text) => {
           if (alive.current) setStatus(text);
         },
@@ -70,7 +71,10 @@ export function Professor({ account, onChanged }) {
       onChanged();
       if (alive.current) {
         form.reset();
-        setStatus(`"${title}" is now in the lecture library.`);
+        setStatus(
+          `"${title}" is now in the lecture library.` +
+            (warning ? ` The transcript is not ready: ${warning}` : ""),
+        );
         setVersion((v) => v + 1);
       }
     } catch (error) {
@@ -86,6 +90,22 @@ export function Professor({ account, onChanged }) {
     onChanged();
     if (alive.current) {
       setStatus(message);
+      setBusy(false);
+      setVersion((v) => v + 1);
+    }
+  }
+  async function transcribe(item) {
+    setBusy(true);
+    try {
+      await processLecture(account.client, item.id, (text) => {
+        if (alive.current) setStatus(text);
+      });
+      if (alive.current)
+        setStatus(`The transcript of "${item.title}" is ready.`);
+    } catch (error) {
+      if (alive.current) setStatus(error.message);
+    }
+    if (alive.current) {
       setBusy(false);
       setVersion((v) => v + 1);
     }
@@ -126,16 +146,20 @@ export function Professor({ account, onChanged }) {
           </label>
           <label className="file-drop compact">
             <FileText size={20} />
-            <strong>Transcript (optional)</strong>
-            <span>VTT or SRT · up to 1 MB</span>
+            <strong>Slides (optional)</strong>
+            <span>PDF · video and slides up to 75 MB</span>
             <input
-              id="upload-transcript"
-              aria-label="Transcript (optional)"
-              name="transcript"
+              id="upload-slides"
+              aria-label="Slides (optional)"
+              name="slides"
               type="file"
-              accept=".vtt,.srt"
+              accept=".pdf,application/pdf"
             />
           </label>
+          <p className="muted">
+            The transcript is generated automatically. The recording is sent to
+            ElevenLabs, and the transcript and slide text to OpenAI.
+          </p>
           <Button id="upload-submit" type="submit" disabled={busy}>
             <Upload size={16} />
             Upload lecture
@@ -171,12 +195,32 @@ export function Professor({ account, onChanged }) {
                   <strong>{item.title}</strong>
                   <span>
                     {formatBytes(
-                      item.video_bytes + (item.transcript_bytes ?? 0),
+                      item.video_bytes +
+                        (item.transcript_bytes ?? 0) +
+                        (item.slides_bytes ?? 0),
                     )}
-                    {item.transcript_bytes ? " · captions" : ""}
+                    {item.slides_bytes ? " · slides" : ""}
+                    {item.lecture_ingestions?.status === "ready"
+                      ? " · transcript ready"
+                      : item.lecture_ingestions?.status === "running"
+                        ? " · processing"
+                        : item.lecture_ingestions?.status === "failed"
+                          ? " · transcript failed"
+                          : ""}
                     {!item.published_at ? " · upload incomplete" : ""}
                   </span>
                 </div>
+                {item.published_at &&
+                  item.lecture_ingestions?.status !== "ready" && (
+                    <Button
+                      size="1"
+                      variant="soft"
+                      onClick={() => transcribe(item)}
+                      disabled={busy}
+                    >
+                      Generate transcript
+                    </Button>
+                  )}
                 <a
                   href={"#insights/" + item.id}
                   aria-label={"Question insights for " + item.title}

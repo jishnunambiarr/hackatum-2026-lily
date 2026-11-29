@@ -8,8 +8,6 @@ const clip = readFileSync(new URL("../fixtures/lecture.webm", import.meta.url));
 const plan = JSON.parse(
   readFileSync(new URL("../fixtures/teaching-plan-v1.json", import.meta.url)),
 );
-const srt =
-  "1\n00:00:00,000 --> 00:00:01,000\nVectors have direction\n\n2\n00:00:01,000 --> 00:00:02,000\nand length\n";
 const video = (
   name = "Week 1.webm",
   buffer = clip,
@@ -59,7 +57,7 @@ test("a new user onboards as a student and gets no professor tools", async ({
   await expect(onboarding).toBeHidden();
 });
 
-test("a professor uploads a lecture with a transcript that students can play and ask about", async ({
+test("a professor uploads a lecture whose generated transcript students can read and ask about", async ({
   page,
 }) => {
   const fake = await fakeSupabase(page, {
@@ -88,6 +86,10 @@ test("a professor uploads a lecture with a transcript that students can play and
       });
     questions++;
     expect(route.request().postDataJSON().frame).toMatch(/^\/9j\//);
+    expect(route.request().postDataJSON().context).toMatchObject({
+      kind: "lecture",
+      id: fake.lectures[0].id,
+    });
     return route.fulfill({
       headers: { "access-control-allow-origin": "*" },
       json: { plan },
@@ -104,22 +106,15 @@ test("a professor uploads a lecture with a transcript that students can play and
   );
   await page.getByLabel("Title").fill("Week 1 – Vectors");
   await page.getByLabel("Video", { exact: true }).setInputFiles(video());
-  await page.getByLabel("Transcript (optional)").setInputFiles({
-    name: "week1.srt",
-    mimeType: "",
-    buffer: Buffer.from(srt),
-  });
   await page.getByRole("button", { name: "Upload lecture" }).click();
   await expect(page.locator("#upload-status")).toHaveText(
     '"Week 1 – Vectors" is now in the lecture library.',
   );
-  await expect(page.locator("#my-lectures")).toContainText("5 KB · captions");
+  await expect(page.locator("#my-lectures")).toContainText("transcript ready");
   const [lecture] = fake.lectures;
   expect(lecture.published_at).toBeTruthy();
   expect(fake.objects.get(lecture.video_path).type).toBe("video/webm");
-  expect(fake.objects.get(lecture.transcript_path).bytes.toString()).toBe(
-    "WEBVTT\n\n00:00:00.000 --> 00:00:01.000\nVectors have direction\n\n00:00:01.000 --> 00:00:02.000\nand length\n",
-  );
+  expect(fake.calls).toContain("POST /functions/v1/ingest");
 
   await page.getByRole("button", { name: "Account", exact: true }).click();
   await page.getByRole("button", { name: "Sign out" }).click();
@@ -193,20 +188,20 @@ test("uploads the player cannot use or the budget cannot hold are refused and le
     [
       video(),
       {
-        name: "notes.vtt",
-        mimeType: "",
-        buffer: Buffer.from("00:00.000 --> 00:01.000\nHi"),
+        name: "notes.pdf",
+        mimeType: "application/pdf",
+        buffer: Buffer.from("hello"),
       },
-      'This .vtt transcript must start with a "WEBVTT" line.',
+      "This file isn't a real PDF.",
     ],
     [
       video(),
       {
-        name: "notes.txt",
-        mimeType: "text/plain",
+        name: "notes.pptx",
+        mimeType: "",
         buffer: Buffer.from("hello"),
       },
-      "Choose a .vtt or .srt transcript.",
+      "Slides must be a .pdf file.",
     ],
     [
       video(),
@@ -214,11 +209,9 @@ test("uploads the player cannot use or the budget cannot hold are refused and le
       "The lecture library is full. Each upload needs 50 MB free while it uploads.",
     ],
   ];
-  for (const [file, transcript, message] of cases) {
+  for (const [file, slides, message] of cases) {
     await page.getByLabel("Video", { exact: true }).setInputFiles(file);
-    await page
-      .getByLabel("Transcript (optional)")
-      .setInputFiles(transcript ?? []);
+    await page.getByLabel("Slides (optional)").setInputFiles(slides ?? []);
     await upload.click();
     await expect(status).toContainText(message);
     await expect(upload).toBeEnabled();
