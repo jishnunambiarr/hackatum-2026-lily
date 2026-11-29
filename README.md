@@ -15,7 +15,7 @@ npm start
 Open [the local studio](http://127.0.0.1:8787/). You can browse the demo catalog and play already-published local lectures before configuring a key. Only asking Lily calls the provider. The studio uses the local gateway by default.
 
 1. Browse **Recent lectures**, filter by semester or course, or search. Open a published recording to play it. Cards marked **Demo** show sample course entries and signal when a recording is unavailable.
-2. Open Lily’s chat, type or dictate a question, then send it. On your first question about the recording, review the sharing prompt. Lily pauses playback at the frame she uses to answer.
+2. Open Lily’s chat, type or dictate a question, then send it. Lily pauses playback at the frame she uses to answer.
 3. Watch Lily annotate the slide or open the whiteboard in chat. Read each caption, choose **Next step**, or listen to the narration. Use **Stop response** to interrupt or ask a follow-up on the same frame.
 4. Answer the understanding check and resume with the player controls. Playing, seeking or changing videos clears the tutoring context.
 
@@ -23,7 +23,7 @@ The demo binds to loopback. Uploaded lectures persist in the ignored `.lily-libr
 
 The server sends OpenAI a single JPEG of the video, the question, the current diagram and up to six dialogue entries when the learner asks. The tutor keeps conversation state in page memory. The library stores uploaded videos independently of the tutor. No desktop recording permission is needed.
 
-Lily's bottom-corner icon opens a minimal chat. **Cmd/Ctrl+K** starts or finishes voice dictation; **Esc** cancels recording or closes chat. Finishing puts an editable transcript in the composer. The first lecture question asks permission to share the frame and conversation with OpenAI and Lily’s narration with ElevenLabs when voice is configured. Each step appears as a chat caption alongside its drawing. Browser speech recognition may process audio through its speech service and is not supported everywhere. Typing remains available.
+Lily's bottom-corner icon opens a minimal chat. **Cmd/Ctrl+K** starts or finishes voice dictation. **Esc** cancels recording or closes chat. Finishing puts an editable transcript in the composer. Press **Enter** while recording to send once speech recognition finishes. The composer and recording overlay describe what Lily shares when you send. Each step appears as a chat caption alongside its drawing. Browser speech recognition may process audio through its speech service. Typing remains available.
 
 ## Supabase sign-in and tutoring
 
@@ -39,7 +39,7 @@ The browser studio can use Supabase Auth and an authenticated `teach` Edge Funct
 
 4. In your ignored `.env.local` file, set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` from the project’s Connect dialog. Run `npm start`, sign in with the test account and ask a question about a synthetic or team-owned lecture.
 
-The two `NEXT_PUBLIC_` variables are browser configuration. Keep the database password, service-role key and OpenAI key in their respective secret stores. The function verifies the session with Supabase Auth and requires consent before forwarding a frame to OpenAI. Sign-out clears tutoring state. The original loopback demo uses `.env` when both Supabase variables are unset. The [feature spec](docs/specs/supabase-tutoring.md) includes a test and review checklist.
+The two `NEXT_PUBLIC_` variables are browser configuration. Keep the database password, service-role key and OpenAI key in their respective secret stores. The function verifies the session with Supabase Auth and validates the teaching request before forwarding a frame to OpenAI. Sign-out clears tutoring state. The original loopback demo uses `.env` when both Supabase variables are unset. The [feature spec](docs/specs/supabase-tutoring.md) includes a test and review checklist.
 
 ## Deploy the website on Vercel
 

@@ -170,7 +170,6 @@ test("hosted build supports sign-in, session restoration, tutoring and sign-out"
   if (await page.locator("#lily-chat").isHidden())
     await page.locator("#lily-launcher").click();
   await page.locator("#question").fill("Explain A");
-  page.once("dialog", (dialog) => dialog.accept());
   await ask.click();
   await expect(page.locator(".chat-message.lily")).toContainText(
     plan.steps[0].narration,
