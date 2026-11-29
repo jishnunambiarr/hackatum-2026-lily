@@ -17,6 +17,30 @@ const authHeaders = {
   "access-control-allow-methods": "POST, OPTIONS",
 };
 
+test("a hosted visitor can preview the sample slide and must sign in to ask", async ({
+  page,
+}) => {
+  let submissions = 0;
+  await page.route(supabase + "/functions/v1/teach", (route) => {
+    submissions++;
+    return route.fulfill({ status: 401, headers: authHeaders });
+  });
+  await page.goto("/#/sample-slide");
+  await expect(page.locator(".sample-slide-frame img")).toBeVisible();
+  await expect(
+    page.getByText("Sign in to ask Lily about this slide."),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Open Lily chat" }).click();
+  await page
+    .getByRole("textbox", { name: "Message Lily" })
+    .fill("Explain this slide.");
+  await page.getByRole("button", { name: "Send message" }).click();
+  await expect(page.locator("#messages")).toContainText(
+    "Sign in through Account",
+  );
+  expect(submissions).toBe(0);
+});
+
 test("hosted build supports sign-in, session restoration, tutoring and sign-out", async ({
   page,
 }) => {

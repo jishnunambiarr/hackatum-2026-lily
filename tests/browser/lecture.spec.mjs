@@ -44,6 +44,75 @@ async function selectClip(page) {
     .poll(() => page.locator("video").evaluate((v) => v.readyState))
     .toBeGreaterThanOrEqual(2);
 }
+test("the sample slide sends only its illustration and continues to a playable lecture", async ({
+  page,
+}) => {
+  const requests = [];
+  await page.route("**/teach", (route) => {
+    requests.push(route.request().postDataJSON());
+    return route.fulfill(response);
+  });
+  await page.getByRole("link", { name: "Try a sample slide" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Testing a model on new data" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Ask Lily", exact: true }).click();
+  await expect(page.locator("#slide-sharing")).toContainText(
+    "sample slide image",
+  );
+  const expectedFrame = await page
+    .locator(".sample-slide-frame img")
+    .evaluate((img) => {
+      const canvas = document.createElement("canvas");
+      canvas.width = img.naturalWidth;
+      canvas.height = img.naturalHeight;
+      canvas.getContext("2d").drawImage(img, 0, 0);
+      return canvas.toDataURL("image/jpeg", 0.78).split(",")[1];
+    });
+  await page
+    .getByRole("textbox", { name: "Message Lily" })
+    .fill("Why test on a new cat?");
+  expect(requests).toHaveLength(0);
+  await page.getByRole("button", { name: "Send message" }).click();
+  await expect(page.locator(".chat-message.lily")).toContainText(
+    opening.narration,
+  );
+  expect(requests[0]).toMatchObject({
+    authorized: true,
+    frame: expectedFrame,
+    history: [],
+  });
+  expect(requests[0]).not.toHaveProperty("context");
+  await expect
+    .poll(() =>
+      page
+        .locator(".sample-slide-frame canvas")
+        .evaluate((canvas) =>
+          canvas
+            .getContext("2d")
+            .getImageData(0, 0, canvas.width, canvas.height)
+            .data.some(Boolean),
+        ),
+    )
+    .toBe(true);
+
+  await page
+    .getByRole("link", { name: "Continue to Synthetic lecture" })
+    .click();
+  await expect
+    .poll(() => page.locator("video").evaluate((video) => video.readyState))
+    .toBeGreaterThanOrEqual(2);
+  await expect(page.locator("#messages")).toBeEmpty();
+  await page
+    .getByRole("textbox", { name: "Message Lily" })
+    .fill("What is on screen?");
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.getByRole("button", { name: "Send message" }).click();
+  await expect.poll(() => requests.length).toBe(2);
+  expect(requests[1].frame).not.toBe(expectedFrame);
+  expect(requests[1].history).toEqual([]);
+});
+
 test("semester, course and search filters lead to honest demo pages and recoverable empty results", async ({
   page,
 }) => {

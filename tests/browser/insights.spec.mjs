@@ -468,9 +468,28 @@ test("another professor gets no rows and a student cannot open the view", async 
 test("the professor dashboard sample uses bundled data and no analytics requests", async ({
   page,
 }) => {
-  const { pulls } = await setUp(page);
+  const { fake, pulls } = await setUp(page);
+  fake.lectures[0].title = "AI 101";
   await page.goto("/#professor");
-  await signIn(page, "prof@example.test");
+  await signIn(page, "other@example.test");
+  await page.getByRole("link", { name: "Open AI 101" }).click();
+  await expect(
+    page.getByRole("heading", { name: "AI 101", exact: true }),
+  ).toBeVisible();
+  await expect
+    .poll(() => page.locator("video").evaluate((video) => video.readyState))
+    .toBeGreaterThanOrEqual(2);
+  await page.getByRole("button", { name: "Open Lily chat" }).click();
+  await page.getByRole("button", { name: "Explain on whiteboard" }).click();
+  await expect(
+    page.getByRole("complementary", { name: "Concept whiteboard" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Close chat" }).click();
+  await page.getByRole("link", { name: "Professor uploads" }).click();
+  const card = page.locator(".professor-sample");
+  await expect(card).toContainText("Sample data");
+  await expect(card).toContainText("24");
+  await expect(card).toContainText("30");
   await page.getByRole("link", { name: "Open sample dashboard" }).click();
   await expect(page.getByText("Sample data", { exact: true })).toBeVisible();
   await expect(

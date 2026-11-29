@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { Button, TextField, Badge, Table } from "@radix-ui/themes";
 import {
   Upload,
+  Play,
   FileVideo,
   FileText,
   Trash2,
@@ -15,14 +16,15 @@ import {
   deleteLecture,
 } from "../data/lectures.js";
 import { processLecture } from "../ingest/process.js";
-import { sampleInsightsId } from "../data/sample-insights.js";
+import { sampleInsights, sampleInsightsId } from "../data/sample-insights.js";
 import {
   formatBytes,
   titleFromFilename,
   STORAGE_BUDGET_BYTES,
 } from "../upload-checks.mjs";
 import { IconControl, Status } from "./ui.jsx";
-export function Professor({ account, onChanged }) {
+const demoLecture = sampleInsights();
+export function Professor({ account, onChanged, demoRecording }) {
   const [items, setItems] = useState([]),
     [usage, setUsage] = useState(null),
     [status, setStatus] = useState(""),
@@ -184,12 +186,56 @@ export function Professor({ account, onChanged }) {
           <h2>Your lectures</h2>
           <div className="lecture-insights-links">
             <a href="#course">Course overview</a>
-            <a href={"#insights/" + sampleInsightsId}>Open sample dashboard</a>
+            {items.length > 0 && (
+              <a href={"#insights/" + sampleInsightsId}>
+                Open sample dashboard
+              </a>
+            )}
           </div>
-          {!items.length && (
-            <p className="muted" id="my-lectures-empty">
-              You haven't uploaded any lectures yet.
-            </p>
+          {demoRecording && (
+            <article className="surface professor-demo-recording">
+              <div>
+                <span className="eyebrow">Published recording</span>
+                <h3>{demoRecording.title}</h3>
+              </div>
+              <div className="sample-slide-actions">
+                <Button asChild variant="soft">
+                  <a href={"#/lecture/" + encodeURIComponent(demoRecording.id)}>
+                    <Play size={16} /> Open AI 101
+                  </a>
+                </Button>
+                <Button asChild variant="ghost">
+                  <a href="#/sample-slide">Try a sample slide</a>
+                </Button>
+              </div>
+            </article>
+          )}
+          {usage && !items.length && (
+            <>
+              <p className="muted" id="my-lectures-empty">
+                You haven't uploaded any lectures yet.
+              </p>
+              <article className="surface professor-sample">
+                <Badge variant="soft">Sample data</Badge>
+                <h3>{demoLecture.title}</h3>
+                <p className="muted">Algorithms and data structures</p>
+                <dl>
+                  <div>
+                    <dt>Learners who watched</dt>
+                    <dd>{demoLecture.spans.length}</dd>
+                  </div>
+                  <div>
+                    <dt>Questions asked</dt>
+                    <dd>{demoLecture.questions.length}</dd>
+                  </div>
+                </dl>
+                <Button asChild variant="soft">
+                  <a href={"#insights/" + sampleInsightsId}>
+                    Open sample dashboard
+                  </a>
+                </Button>
+              </article>
+            </>
           )}
           <ul id="my-lectures" className="managed-list">
             {items.map((item) => (

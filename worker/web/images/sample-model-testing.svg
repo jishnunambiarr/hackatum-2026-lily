@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="630" viewBox="0 0 1120 630">
+  <defs>
+    <linearGradient id="background" x2="1" y2="1">
+      <stop stop-color="#191833"/>
+      <stop offset="1" stop-color="#292446"/>
+    </linearGradient>
+    <pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="3" cy="3" r="1.2" fill="#aaa3dd" opacity=".16"/>
+    </pattern>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="m0 0 10 5-10 5z" fill="#aba1cd"/>
+    </marker>
+  </defs>
+  <rect width="1120" height="630" rx="26" fill="url(#background)"/>
+  <rect width="1120" height="630" rx="26" fill="url(#dots)"/>
+  <g font-family="system-ui, sans-serif">
+    <text x="67" y="74" fill="#c7b6ff" font-size="17" font-weight="700" letter-spacing="3">SUPERVISED LEARNING</text>
+    <text x="65" y="139" fill="#fbfaff" font-size="49" font-weight="760">Train once. Test on new data.</text>
+    <text x="67" y="182" fill="#d2cce6" font-size="23">How do we tell whether a classifier learned a pattern?</text>
+
+    <text x="67" y="245" fill="#79e4cb" font-size="20" font-weight="700">Training</text>
+    <text x="67" y="406" fill="#ffc789" font-size="20" font-weight="700">Testing</text>
+    <g fill="#201c39" stroke-width="2">
+      <rect x="67" y="264" width="252" height="100" rx="15" stroke="#63b8a9"/>
+      <rect x="414" y="264" width="248" height="100" rx="15" stroke="#63b8a9"/>
+      <rect x="753" y="264" width="300" height="100" rx="15" stroke="#63b8a9"/>
+      <rect x="67" y="424" width="252" height="100" rx="15" stroke="#d9a777"/>
+      <rect x="414" y="424" width="248" height="100" rx="15" stroke="#d9a777"/>
+      <rect x="753" y="424" width="300" height="100" rx="15" stroke="#d9a777"/>
+    </g>
+    <g stroke="#aba1cd" stroke-width="3" fill="none" marker-end="url(#arrow)">
+      <path d="M331 314h65"/>
+      <path d="M675 314h60"/>
+      <path d="M331 474h65"/>
+      <path d="M675 474h60"/>
+      <path d="M755 368h-217v38" stroke-dasharray="7 6"/>
+    </g>
+    <g text-anchor="middle" fill="#f7f5ff" font-size="23" font-weight="650">
+      <text x="193" y="307">Cat and dog photos</text>
+      <text x="538" y="307">Fit the classifier</text>
+      <text x="903" y="307">Trained model</text>
+      <text x="193" y="467">New cat photo</text>
+      <text x="538" y="467">Same trained model</text>
+      <text x="903" y="467">Compare with the label</text>
+    </g>
+    <g text-anchor="middle" fill="#c7c0df" font-size="17">
+      <text x="193" y="337">With known labels</text>
+      <text x="538" y="337">Learn from the examples</text>
+      <text x="903" y="337">Keep these parameters fixed</text>
+      <text x="193" y="497">Held out during training</text>
+      <text x="538" y="497">Prediction: cat</text>
+      <text x="903" y="497">Known label: cat</text>
+    </g>
+    <path d="M67 560h986" stroke="#595076"/>
+    <text x="67" y="595" fill="#e1d9fa" font-size="20" font-weight="580">The test measures how well the model generalizes to examples it hasn’t seen.</text>
+  </g>
+</svg>

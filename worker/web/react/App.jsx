@@ -25,6 +25,7 @@ import { LecturePlayer } from "./LecturePlayer.jsx";
 import { Professor, Admin } from "./Management.jsx";
 import { Insights } from "./Insights.jsx";
 import { Chat } from "./Chat.jsx";
+import { SampleSlide } from "./SampleSlide.jsx";
 const locationRoute = () => {
   const hash = location.hash.replace(/^#\/?/, "");
   if (!hash) return "courses";
@@ -156,27 +157,37 @@ export function App() {
     route.startsWith("assignment/") ||
     (can.upload(account) &&
       ["teach/courses", "teach/assignments"].includes(route));
-  const page = coursework
-    ? "coursework"
-    : insightsRoute && can.upload(account)
-      ? "insights"
-      : route === "professor" && can.upload(account)
-        ? "professor"
-        : route === "admin" && can.admin(account)
-          ? "admin"
-          : lecture
-            ? "lecture"
-            : "library";
+  const page =
+    route === "sample-slide"
+      ? "sample-slide"
+      : coursework
+        ? "coursework"
+        : insightsRoute && can.upload(account)
+          ? "insights"
+          : route === "professor" && can.upload(account)
+            ? "professor"
+            : route === "admin" && can.admin(account)
+              ? "admin"
+              : lecture
+                ? "lecture"
+                : "library";
+  const aiLecture = items.find(
+    (item) => item.remote && item.title === "AI 101",
+  );
+  const sampleLecture =
+    aiLecture ?? items.find((item) => item.remote || item.source);
   useEffect(() => {
     document.title = lecture
       ? lecture.title + " · Lily"
       : (page === "coursework"
           ? "Courses"
-          : page === "library"
-            ? "Lecture library"
-            : page === "admin"
-              ? "Settings"
-              : "Uploads") + " · Lily";
+          : page === "sample-slide"
+            ? "Sample slide"
+            : page === "library"
+              ? "Lecture library"
+              : page === "admin"
+                ? "Settings"
+                : "Uploads") + " · Lily";
   }, [lecture, page]);
   return (
     <>
@@ -258,7 +269,7 @@ export function App() {
         </div>
       </header>
       <div
-        className={`workspace ${coursework ? "course-shell" : ""} ${sidebar ? "" : "sidebar-collapsed"}`}
+        className={`workspace ${coursework || page === "sample-slide" ? "course-shell" : ""} ${sidebar ? "" : "sidebar-collapsed"}`}
       >
         <aside
           className={`sidebar ${page !== "library" ? "secondary-sidebar" : ""}`}
@@ -327,7 +338,13 @@ export function App() {
           )}
         </aside>
         <main id="main-content" tabIndex={-1}>
-          {page === "coursework" ? (
+          {page === "sample-slide" ? (
+            <SampleSlide
+              lecture={sampleLecture}
+              target={account.target}
+              setStage={setStage}
+            />
+          ) : page === "coursework" ? (
             <CourseWorkspace
               key={accountId + route}
               route={route}
@@ -337,7 +354,12 @@ export function App() {
           ) : page === "insights" ? (
             <Insights key={accountId} account={account} route={route} />
           ) : page === "professor" ? (
-            <Professor key={accountId} account={account} onChanged={refresh} />
+            <Professor
+              key={accountId}
+              account={account}
+              onChanged={refresh}
+              demoRecording={aiLecture}
+            />
           ) : page === "admin" ? (
             <Admin key={accountId} account={account} />
           ) : page === "lecture" ? (
@@ -354,9 +376,14 @@ export function App() {
                   <span className="eyebrow">Your learning space</span>
                   <h1 id="library-heading">Recent lectures</h1>
                 </div>
-                <Badge variant="soft" color="gray">
-                  {filtered.length} lectures
-                </Badge>
+                <div className="sample-slide-actions">
+                  <Badge variant="soft" color="gray">
+                    {filtered.length} lectures
+                  </Badge>
+                  <Button asChild variant="soft">
+                    <a href="#/sample-slide">Try a sample slide</a>
+                  </Button>
+                </div>
               </div>
               {error && (
                 <div className="error-row">

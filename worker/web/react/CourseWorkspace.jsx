@@ -58,11 +58,16 @@ export function CourseWorkspace({ route, account, setStage }) {
         </div>
         {data.sample && <small>Sample course</small>}
         {!visible.length && (
-          <p>
-            {browse
-              ? "No courses published yet."
-              : "Browse courses to add one to your timetable."}
-          </p>
+          <>
+            <p>
+              {browse
+                ? "No courses published yet."
+                : "Browse courses to add one to your timetable."}
+            </p>
+            <Resource icon={Play} href="#/sample-slide">
+              Try a sample slide
+            </Resource>
+          </>
         )}
         {visible.map((c) => {
           const next = data.assignments.find(

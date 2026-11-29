@@ -137,3 +137,29 @@
 .course-shell > .sidebar {
   display: none;
 }
+
+.sample-slide {
+  max-width: 980px;
+  margin-inline: auto;
+}
+.sample-slide .page-heading,
+.sample-slide-actions {
+  flex-wrap: wrap;
+}
+.sample-slide-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.sample-slide-frame {
+  overflow: hidden;
+  border: 1px solid #53496d;
+  border-radius: 18px;
+}
+.sample-slide-frame img {
+  display: block;
+}
+.sample-slide-question {
+  margin-top: 16px;
+  color: var(--muted);
+}
