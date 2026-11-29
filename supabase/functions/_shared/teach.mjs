@@ -135,7 +135,10 @@ export async function teach(input, env, fetchModel = fetch, signal) {
   }
   if (!env.OPENAI_API_KEY)
     return Response.json(
-      { error: "Set OPENAI_API_KEY in .env and restart the gateway." },
+      {
+        error:
+          "The studio needs an OpenAI API key configured on the tutoring backend.",
+      },
       { status: 503 },
     );
   const model = env.LILY_MODEL_ID || "gpt-5.4";

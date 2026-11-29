@@ -4,7 +4,7 @@ Historical record. The [browser studio decision](../decisions/003-live-drawing-p
 
 **Proposed.** Related [feature spec and acceptance examples](../specs/electron-lecture-turn.md).
 
-Two of the four developers have Macs. The Swift client depends on Apple frameworks for capture, speech and presentation. The [gateway](../../worker/src/teach.mjs) already accepts an image and a question and validates a portable drawing plan.
+Two of the four developers have Macs. The Swift client depends on Apple frameworks for capture, speech and presentation. The [gateway](../../supabase/functions/_shared/teach.mjs) already accepts an image and a question and validates a portable drawing plan.
 
 The proposal is to build a thin Electron client and evaluate one complete lecture turn on Windows before expanding platform support. Preserve the [window preview and explicit send decision](001-window-capture.md). Keep credentials in the gateway.
 

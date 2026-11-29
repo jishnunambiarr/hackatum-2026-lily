@@ -6,13 +6,16 @@
     "node": ">=22.9.0"
   },
   "scripts": {
-    "start": "node --env-file-if-exists=.env worker/server.mjs",
-    "test": "node --test tests/gateway.test.mjs tests/server.test.mjs",
+    "start": "node --env-file-if-exists=.env --env-file-if-exists=.env.local worker/server.mjs",
+    "test": "node --test tests/*.test.mjs",
     "test:browser": "playwright test",
-    "format:check": "prettier --check worker tests playwright.config.mjs"
+    "format:check": "prettier --check worker supabase/functions tests playwright.config.mjs"
   },
   "devDependencies": {
     "@playwright/test": "1.65.1",
     "prettier": "3.10.1"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "2.119.2"
   }
 }
