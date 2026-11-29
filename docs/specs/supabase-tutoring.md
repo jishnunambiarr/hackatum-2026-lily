@@ -4,13 +4,13 @@
 
 A learner with a provisioned Supabase account signs in using email and password. When they consent and ask about a paused frame, Lily sends the existing teaching request to a Supabase Edge Function with their access token. The function verifies the identity before calling OpenAI and returns a validated plan. Signing out clears current tutoring context and cancels pending work.
 
-The configured browser receives the project URL and publishable key. The function holds the OpenAI credential. The website keeps its existing local-demo behavior when Supabase configuration is absent. The lecture library remains local to the studio computer. Course roles, hosted media, public registration, analytics and production quotas are subsequent work.
+The configured browser receives the project URL and publishable key. The function holds the OpenAI credential. The website keeps its existing local-demo behavior when Supabase configuration is absent. The lecture library remains local to the studio computer. Vercel publishes a static build that plays a video selected in the browser and reaches the same Supabase endpoint. Course roles, hosted media, public registration, analytics and production quotas are subsequent work.
 
 ## Acceptance and verification
 
 | Action | Expected result | Evidence |
 | --- | --- | --- |
-| Sign in on a configured studio and ask about a frame | The browser waits for a session and consent, then sends its bearer token and the existing teaching payload | Browser auth test with fake Supabase responses |
+| Sign in on a configured studio and ask about a frame | The browser waits for a session and consent, then sends its bearer token and the existing teaching payload | Browser auth test against the static build with fake Supabase responses |
 | Call the function with a missing or rejected token | The response is unauthorized and OpenAI receives zero calls | Edge Function handler tests |
 | Call with a verified account and suitable input | The function returns the shared fixture plan. A consent refusal or invalid frame still produces zero model calls | Edge Function and gateway tests |
 | Sign out during an explanation | Lily clears context, cancels playback of the explanation, and disables Ask | Browser auth test |

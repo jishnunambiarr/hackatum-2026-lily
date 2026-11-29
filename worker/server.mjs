@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import http from "node:http";
+import { readSupabaseConfig } from "./studio-config.mjs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { teach } from "../supabase/functions/_shared/teach.mjs";
@@ -22,20 +23,7 @@ export function createStudio({
   env = process.env,
   provider = fetch,
 } = {}) {
-  const supabaseUrl = env.NEXT_PUBLIC_SUPABASE_URL;
-  const supabaseKey = env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-  let authConfig = null;
-  if (supabaseUrl || supabaseKey) {
-    const url = new URL(supabaseUrl || "");
-    if (
-      url.protocol !== "https:" ||
-      url.href !== url.origin + "/" ||
-      !supabaseKey?.startsWith("sb_publishable_")
-    ) {
-      throw new Error("Set a Supabase HTTPS project URL and publishable key.");
-    }
-    authConfig = { url: url.origin, key: supabaseKey };
-  }
+  const authConfig = readSupabaseConfig(env);
   const connect = authConfig ? " " + authConfig.url : "";
   const server = http.createServer(async (request, response) => {
     function json(status, body) {
@@ -53,8 +41,8 @@ export function createStudio({
     if (request.headers.host !== host)
       return json(403, { error: "Unknown host." });
     try {
-      if (request.method === "GET" && request.url === "/auth/config")
-        return json(200, authConfig);
+      if (request.method === "GET" && request.url === "/studio-config.json")
+        return json(200, { auth: authConfig, localLibrary: true });
       if (
         request.method === "GET" &&
         request.url === "/vendor/supabase.js" &&

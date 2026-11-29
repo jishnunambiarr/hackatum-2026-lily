@@ -37,6 +37,12 @@ The browser studio can use Supabase Auth and an authenticated `teach` Edge Funct
 
 The two `NEXT_PUBLIC_` variables are browser configuration. Keep the database password, service-role key and OpenAI key in their respective secret stores. The function verifies the session with Supabase Auth and requires consent before forwarding a frame to OpenAI. Sign-out clears tutoring state. The original loopback demo uses `.env` when both Supabase variables are unset. The [feature spec](docs/specs/supabase-tutoring.md) includes a test and review checklist.
 
+## Deploy the website on Vercel
+
+Connect the GitHub repository and use its root as the project root. The [Vercel config](vercel.json) builds the website with `npm run build` and publishes `dist/`. For hosted tutoring, set `NEXT_PUBLIC_SUPABASE_URL` to your project's `https://<project-ref>.supabase.co` URL and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` to its publishable key in Vercel's Production and Preview environments, then redeploy. Set up the `teach` function and test account in Supabase as above. Keep the OpenAI key in the Edge Function secrets.
+
+The hosted website plays local videos chosen in the browser. Shared lecture uploads still run in the local Node studio while the team works on hosted media storage. A build without Supabase variables can play a video and displays a tutoring setup message.
+
 ## Verify and contribute
 
 ```sh

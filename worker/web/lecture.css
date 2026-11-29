@@ -129,7 +129,7 @@ summary {
   margin-right: 8px;
 }
 
-nav {
+nav:not([hidden]) {
   display: flex;
   align-items: baseline;
   gap: 12px;

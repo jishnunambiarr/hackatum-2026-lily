@@ -9,17 +9,26 @@ export default defineConfig({
       executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE,
     },
   },
-  webServer: [18787, 18788].map((port) => ({
-    command: "node worker/server.mjs",
-    url: "http://127.0.0.1:" + port,
-    env: {
-      LILY_PORT: String(port),
-      OPENAI_API_KEY: "",
-      LILY_LIBRARY_DIR: "test-results/library-" + port,
-      NEXT_PUBLIC_SUPABASE_URL:
-        port === 18788 ? "https://lily-test.supabase.co" : "",
-      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:
-        port === 18788 ? "sb_publishable_test" : "",
+  webServer: [
+    {
+      command: "node worker/server.mjs",
+      url: baseURL,
+      env: {
+        LILY_PORT: "18787",
+        OPENAI_API_KEY: "",
+        LILY_LIBRARY_DIR: "test-results/library-18787",
+        NEXT_PUBLIC_SUPABASE_URL: "",
+        NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "",
+      },
     },
-  })),
+    {
+      command: "npm run build && node tests/support/serve-static.mjs",
+      url: "http://127.0.0.1:18788",
+      env: {
+        NEXT_PUBLIC_SUPABASE_URL: "https://lily-test.supabase.co",
+        NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_test",
+        OPENAI_API_KEY: "synthetic-build-secret",
+      },
+    },
+  ],
 });
