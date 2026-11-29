@@ -199,3 +199,33 @@ test("an invalid plan after the repair returns a drawing error", async () => {
   assert.equal(calls, 2);
   assert.match((await result.json()).error, /couldn't build a valid drawing/);
 });
+
+test("an explicit whiteboard request repairs an overlay-only answer", async () => {
+  const overlay = {
+    ...plan,
+    steps: [
+      {
+        narration: "Look here.",
+        commands: [],
+        mark: { kind: "pointer", x1: 0.1, y1: 0.2, x2: 0.6, y2: 0.7 },
+      },
+    ],
+  };
+  let calls = 0;
+  const result = await teach(
+    { ...input, whiteboard: true },
+    { OPENAI_API_KEY: "test" },
+    async () =>
+      Response.json({
+        choices: [
+          {
+            message: {
+              content: JSON.stringify(++calls === 1 ? overlay : plan),
+            },
+          },
+        ],
+      }),
+  );
+  assert.equal(result.status, 200);
+  assert.equal(calls, 2);
+});

@@ -1,9 +1,9 @@
 import { createDrawing } from "../drawing.js";
 import { playVoice } from "../narration.js";
 // Owns asynchronous playback and canvas operations; React owns all visible state.
-export function createTutor(panel, diagram, getTarget, ui) {
+export function createTutor(getTarget, ui) {
   let stage = null,
-    drawing = createDrawing(document.createElement("canvas"), panel, diagram),
+    drawing = createDrawing(document.createElement("canvas"), ui.board),
     controller,
     utterance,
     stopVoice,
@@ -54,7 +54,7 @@ export function createTutor(panel, diagram, getTarget, ui) {
       const teachingTarget = getTarget();
       const voiceGrant = voiceGrants?.[index];
       const current = plan.steps[index++];
-      drawing.beginStep(current.commands);
+      drawing.beginStep();
       ui.message(current.narration);
       remember("Lily: " + current.narration);
       let spoken = false,
@@ -136,7 +136,7 @@ export function createTutor(panel, diagram, getTarget, ui) {
     step();
   }
 
-  async function ask(question) {
+  async function ask(question, whiteboard = false) {
     const video = stage?.video,
       teachingTarget = getTarget();
     if (!video?.getAttribute("src") || video.readyState < 2) {
@@ -182,6 +182,7 @@ export function createTutor(panel, diagram, getTarget, ui) {
         signal: controller.signal,
         body: JSON.stringify({
           authorized: sharing,
+          whiteboard,
           voice: "elevenlabs",
           question,
           frame: still.toDataURL("image/jpeg", 0.78).split(",")[1],
@@ -210,8 +211,7 @@ export function createTutor(panel, diagram, getTarget, ui) {
       stage = next;
       drawing = createDrawing(
         next?.ink ?? document.createElement("canvas"),
-        panel,
-        diagram,
+        ui.board,
       );
     },
     pause() {

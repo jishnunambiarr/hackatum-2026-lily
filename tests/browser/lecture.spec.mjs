@@ -260,3 +260,46 @@ test("closing chat cancels pending answers", async ({ page }) => {
     "idle",
   );
 });
+
+test("a live voice question can request a whiteboard and Escape cancels a pending send", async ({
+  page,
+}) => {
+  await mockRecognition(page);
+  await selectClip(page);
+  const questions = [];
+  await page.route("**/teach", (route) => {
+    questions.push(route.request().postDataJSON());
+    return route.fulfill({ json: { plan } });
+  });
+  await page.locator("#lily-launcher").click();
+  await page.getByRole("button", { name: "Explain on whiteboard" }).click();
+  await page.keyboard.press("Meta+k");
+  await page.evaluate(() => window.recognitions[0].result("Explain", false));
+  await expect(page.locator("#voice-preview")).toBeVisible();
+  await expect(page.locator("#voice-preview")).toHaveText("Explain");
+  await page.keyboard.press("Enter");
+  expect(questions).toHaveLength(0);
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.evaluate(() => {
+    const rec = window.recognitions[0];
+    rec.result("Explain entropy.");
+    rec.onend();
+    rec.onend();
+  });
+  await expect(page.locator("#diagram .tl-shape").first()).toBeVisible();
+  expect(questions[0]).toMatchObject({
+    question: "Explain entropy.",
+    whiteboard: true,
+  });
+  await page.getByRole("button", { name: "Next step" }).click();
+  await expect(page.locator("#diagram .tl-shape")).toHaveCount(3);
+  await page.keyboard.press("Control+k");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Escape");
+  await page.evaluate(() => {
+    window.recognitions[1].result("Discard");
+    window.recognitions[1].onend();
+  });
+  await expect(page.locator("#voice-overlay")).toBeHidden();
+  expect(questions).toHaveLength(1);
+});

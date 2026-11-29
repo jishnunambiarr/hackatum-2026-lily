@@ -8,11 +8,13 @@ import {
   ChevronRight,
   Maximize2,
   Minimize2,
-  MessageCircle,
+  Presentation,
+  PanelsTopLeft,
 } from "lucide-react";
 import { IconControl } from "./ui.jsx";
 import { createTutor } from "./tutor.js";
 import { connectVoice } from "../voice-input.js";
+const ConceptBoard = React.lazy(() => import("./ConceptBoard.jsx"));
 export function Chat({ stage, sessionKey, target }) {
   const [open, setOpen] = useState(false),
     [expanded, setExpanded] = useState(false),
@@ -25,9 +27,13 @@ export function Chat({ stage, sessionKey, target }) {
     [feedback, setFeedback] = useState(""),
     [narration, setNarration] = useState(""),
     [listening, setListening] = useState(false);
-  const panel = useRef(null),
-    diagram = useRef(null),
-    input = useRef(null),
+  const [board, setBoard] = useState(null),
+    [requested, setRequested] = useState(false),
+    [boardOpen, setBoardOpen] = useState(false);
+  const [largeBoard, setLargeBoard] = useState(false);
+  const intent = useRef(false);
+  intent.current = requested;
+  const input = useRef(null),
     launcher = useRef(null),
     mic = useRef(null),
     voiceStatus = useRef(null),
@@ -40,28 +46,27 @@ export function Chat({ stage, sessionKey, target }) {
   currentTarget.current = target;
   openRef.current = open;
   useEffect(() => {
-    const tutor = createTutor(
-      panel.current,
-      diagram.current,
-      () => currentTarget.current,
-      {
-        phase: setPhase,
-        active: setActive,
-        next: (fn) => setNext(() => fn),
-        quiz: (check) => {
-          setQuiz(check);
-          setFeedback("");
-        },
-        narration: setNarration,
-        clear: () => setMessages([]),
-        submitted: () => setDraft(""),
-        message: (text, student = false) =>
-          setMessages((old) => [
-            ...old,
-            { text, student, id: crypto.randomUUID() },
-          ]),
+    const tutor = createTutor(() => currentTarget.current, {
+      board: (scene) => {
+        setBoard(scene);
+        setBoardOpen(Boolean(scene));
       },
-    );
+      phase: setPhase,
+      active: setActive,
+      next: (fn) => setNext(() => fn),
+      quiz: (check) => {
+        setQuiz(check);
+        setFeedback("");
+      },
+      narration: setNarration,
+      clear: () => setMessages([]),
+      submitted: () => setDraft(""),
+      message: (text, student = false) =>
+        setMessages((old) => [
+          ...old,
+          { text, student, id: crypto.randomUUID() },
+        ]),
+    });
     engine.current = tutor;
     const dictation = connectVoice({
       input: input.current,
@@ -69,6 +74,7 @@ export function Chat({ stage, sessionKey, target }) {
       status: voiceStatus.current,
       preview: preview.current,
       available: () => true,
+      send: (question) => tutor.ask(question, intent.current),
       beforeStart: () => {
         tutor.pause();
         tutor.cancel();
@@ -93,6 +99,15 @@ export function Chat({ stage, sessionKey, target }) {
         e.preventDefault();
         dictation.toggle();
         if (!dictation.busy()) setOpen(true);
+      } else if (
+        e.key === "Enter" &&
+        dictation.busy() &&
+        !e.shiftKey &&
+        !e.ctrlKey &&
+        !e.metaKey
+      ) {
+        e.preventDefault();
+        dictation.submit();
       } else if (e.key === "Escape") {
         if (dictation.busy()) dictation.cancel();
         else if (openRef.current) {
@@ -167,7 +182,7 @@ export function Chat({ stage, sessionKey, target }) {
   }
   function submit(e) {
     e.preventDefault();
-    if (draft.trim() && !listening) engine.current.ask(draft.trim());
+    if (draft.trim() && !listening) engine.current.ask(draft.trim(), requested);
   }
   return (
     <>
@@ -222,17 +237,6 @@ export function Chat({ stage, sessionKey, target }) {
         </header>
         <ScrollArea className="chat-scroll" type="auto">
           <div className="chat-body">
-            <details id="board" ref={panel} hidden>
-              <summary>Whiteboard</summary>
-              <canvas
-                ref={diagram}
-                id="diagram"
-                width="800"
-                height="320"
-                role="img"
-                aria-label="Concept diagram"
-              />
-            </details>
             <div id="messages" role="log" aria-live="polite">
               {messages.map((m, i) => (
                 <div
@@ -321,6 +325,24 @@ export function Chat({ stage, sessionKey, target }) {
           />
           <div className="composer-actions">
             <IconControl
+              type="button"
+              label="Explain on whiteboard"
+              aria-pressed={requested}
+              variant={requested ? "solid" : "ghost"}
+              onClick={() => setRequested((v) => !v)}
+            >
+              <Presentation size={18} />
+            </IconControl>
+            {board && !boardOpen && (
+              <IconControl
+                type="button"
+                label="Open diagram"
+                onClick={() => setBoardOpen(true)}
+              >
+                <PanelsTopLeft size={18} />
+              </IconControl>
+            )}
+            <IconControl
               label="Record question"
               id="voice-start"
               type="button"
@@ -353,6 +375,32 @@ export function Chat({ stage, sessionKey, target }) {
           </div>
         </form>
       </section>
+      {open && boardOpen && board && (
+        <aside
+          id="board"
+          className={largeBoard ? "concept-board large-board" : "concept-board"}
+          aria-label="Concept whiteboard"
+        >
+          <header>
+            <strong>Whiteboard</strong>
+            <IconControl
+              label={largeBoard ? "Reduce whiteboard" : "Expand whiteboard"}
+              onClick={() => setLargeBoard((v) => !v)}
+            >
+              {largeBoard ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
+            </IconControl>
+            <IconControl
+              label="Close whiteboard"
+              onClick={() => setBoardOpen(false)}
+            >
+              <X size={16} />
+            </IconControl>
+          </header>
+          <React.Suspense fallback={<p>Opening board…</p>}>
+            <ConceptBoard board={board} />
+          </React.Suspense>
+        </aside>
+      )}
       <div id="voice-overlay" className="voice-overlay" hidden={!listening}>
         <button
           ref={mic}
@@ -367,7 +415,10 @@ export function Chat({ stage, sessionKey, target }) {
             <i key={i} style={{ animationDelay: `${i * 100}ms` }} />
           ))}
         </div>
-        <p ref={preview} id="voice-preview" className="sr-only" />
+        <div className="voice-copy">
+          <p ref={preview} id="voice-preview" />
+          <small>Enter to send · Esc to cancel</small>
+        </div>
         <IconControl
           label="Cancel recording"
           id="cancel-recording"

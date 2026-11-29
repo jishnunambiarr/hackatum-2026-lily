@@ -22,8 +22,10 @@
   "dependencies": {
     "@radix-ui/themes": "^3.3.0",
     "@supabase/supabase-js": "2.119.2",
+    "@tldraw/assets": "5.6.2",
     "lucide-react": "^1.84.0",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "tldraw": "5.6.2"
   }
 }

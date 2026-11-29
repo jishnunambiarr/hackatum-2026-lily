@@ -1,4 +1,4 @@
-// Dictation stays separate from the consented teaching request. No auto-submit.
+// Only an explicit send may submit a completed recognition session.
 export function connectVoice({
   input,
   button,
@@ -7,6 +7,7 @@ export function connectVoice({
   available,
   beforeStart,
   changed,
+  send,
 }) {
   const Recognition =
     window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -36,10 +37,11 @@ export function connectVoice({
     old.recognition.abort();
     status.textContent = "";
   }
-  function finish() {
+  function finish(sendOnEnd = false) {
     if (!session || session.finishing) return;
     const current = session;
     current.finishing = true;
+    current.sendOnEnd = sendOnEnd;
     status.textContent = "Finishing transcript…";
     clearTimeout(current.timer);
     current.timer = setTimeout(() => {
@@ -121,6 +123,12 @@ export function connectVoice({
             ? "Transcript reached the question limit. Review and shorten it before asking Lily."
             : "";
         input.focus();
+        if (
+          current.sendOnEnd &&
+          current.transcript.trim() &&
+          value.length <= input.maxLength
+        )
+          send(value);
       };
       refresh();
       changed(true);
@@ -140,5 +148,11 @@ export function connectVoice({
   status.textContent = idle;
   button.onclick = toggle;
   refresh();
-  return { cancel, toggle, refresh, busy: () => Boolean(session) };
+  return {
+    cancel,
+    toggle,
+    submit: () => finish(true),
+    refresh,
+    busy: () => Boolean(session),
+  };
 }
