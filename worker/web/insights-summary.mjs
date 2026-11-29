@@ -10,6 +10,20 @@ const heatmapMaxBins = 8;
 const day = 86400000;
 // A concept is flagged when at least this share of its learners asked again.
 export const stuckShare = 1 / 3;
+const askedShown = 8;
+const leftShown = 3;
+
+// What kind of help a question asked for, as recorded in lecture_questions.category.
+export const categoryLabels = {
+  explanation: "Explanation",
+  why: "Why",
+  how_to: "How to",
+  example: "Example",
+  definition: "Definition",
+  prerequisite: "Prerequisite",
+  notation: "Notation",
+  other: "Other",
+};
 
 const topicKey = (topic) =>
   topic
@@ -48,6 +62,42 @@ function topTags(rows, limit) {
   }
   return [...tags.values()].sort((a, b) => b.count - a.count).slice(0, limit);
 }
+
+// Categories asked by at least minLearners distinct learners, most learners first.
+// Rows recorded before categories existed have none and are left out.
+function categoriesOf(rows, minLearners) {
+  const groups = new Map();
+  for (const row of rows) {
+    if (!Object.hasOwn(categoryLabels, row.category)) continue;
+    const group = groups.get(row.category) ?? {
+      learners: new Set(),
+      questions: 0,
+    };
+    group.learners.add(row.learner_key);
+    group.questions++;
+    groups.set(row.category, group);
+  }
+  const all = [...groups].map(([category, group]) => ({
+    category,
+    label: categoryLabels[category],
+    learners: group.learners.size,
+    questions: group.questions,
+  }));
+  return {
+    shown: all
+      .filter((c) => c.learners >= minLearners)
+      .sort(
+        (a, b) =>
+          b.learners - a.learners ||
+          b.questions - a.questions ||
+          a.label.localeCompare(b.label),
+      ),
+    hidden: all.filter((c) => c.learners < minLearners).length,
+  };
+}
+// The category most learners asked within a group, if enough learners share it.
+const mainCategory = (rows, minLearners) =>
+  categoriesOf(rows, minLearners).shown[0]?.category ?? null;
 
 // Distinct learners whose playback overlapped [startSec, endSec).
 function viewersBetween(spans, startSec, endSec) {
@@ -105,6 +155,14 @@ export function summarize(
     viewers: viewerSessions.size >= minLearners ? viewerSessions.size : null,
     topics: [],
     hiddenTopics: 0,
+    categories: [],
+    hiddenCategories: 0,
+    // Question summaries asked by the most learners, follow-ups left out.
+    asked: [],
+    hiddenAsked: 0,
+    // Moments where the most learners stopped watching for good.
+    left: [],
+    hiddenLeft: false,
     timeline: {
       bucketSec: 0,
       lastSec: 0,
@@ -131,6 +189,10 @@ export function summarize(
         ? { questions: fresh.length, learners: learners.size, since }
         : { questions: null, learners: null, since };
   }
+
+  const categories = categoriesOf(rows, minLearners);
+  summary.categories = categories.shown;
+  summary.hiddenCategories = categories.hidden;
 
   const span = periods(rows, now);
   const overallSets = trendSets(rows, span);
@@ -238,16 +300,16 @@ export function summarize(
               questions: inBucket.length,
               learners: learners.size,
               tags: topTags(inBucket, bucketTagsShown),
+              category: mainCategory(inBucket, minLearners),
             }
           : { startSec, questions: null, learners: null };
       if (summary.normalized) {
         const viewers = viewersBetween(spans, startSec, startSec + bucketSec);
         bucket.viewers = viewers.size >= minLearners ? viewers.size : null;
-        // Share of the learners still watching who asked. Only beside a shown count:
-        // a share of 0 would otherwise set empty moments apart from hidden ones.
+        const askingViewers = [...learners].filter((key) => viewers.has(key));
         bucket.share =
-          bucket.viewers && bucket.learners
-            ? bucket.learners / bucket.viewers
+          bucket.viewers && askingViewers.length >= minLearners
+            ? askingViewers.length / bucket.viewers
             : null;
       }
       return bucket;
@@ -282,7 +344,85 @@ export function summarize(
       .map(({ topic, cells }) => ({ topic, cells })),
   };
   summary.heatmap.hiddenCells = hiddenCells;
+
+  // Most asked question summaries across the lecture. A follow-up repeats the
+  // same frame, so only first questions count.
+  const asked = new Map();
+  for (const row of rows) {
+    if (!row.question_tag || row.follow_up) continue;
+    const key = topicKey(row.question_tag);
+    const group = asked.get(key) ?? {
+      labels: new Map(),
+      rows: [],
+      learners: new Set(),
+    };
+    group.labels.set(
+      row.question_tag,
+      (group.labels.get(row.question_tag) ?? 0) + 1,
+    );
+    group.rows.push(row);
+    group.learners.add(row.learner_key);
+    asked.set(key, group);
+  }
+  const askedGroups = [...asked.values()];
+  summary.hiddenAsked = askedGroups.filter(
+    (group) => group.learners.size < minLearners,
+  ).length;
+  summary.asked = askedGroups
+    .filter((group) => group.learners.size >= minLearners)
+    .map((group) => ({
+      tag: [...group.labels].sort((a, b) => b[1] - a[1])[0][0],
+      learners: group.learners.size,
+      questions: group.rows.length,
+      typicalSec: median(group.rows.map((row) => Number(row.at_sec))),
+      category: mainCategory(group.rows, minLearners),
+    }))
+    .sort(
+      (a, b) =>
+        b.learners - a.learners ||
+        b.questions - a.questions ||
+        a.tag.localeCompare(b.tag),
+    )
+    .slice(0, askedShown);
+
+  Object.assign(summary, leftAt(spans, summary.timeline, minLearners));
   return summary;
+}
+
+// Where learners stopped watching for good: the moment holding each learner's
+// last watched second, leaving out those who reached the last moment. A moment
+// is shown only when at least minLearners left there.
+function leftAt(spans, { bucketSec, buckets }, minLearners) {
+  if (!bucketSec || !buckets.length) return { left: [], hiddenLeft: false };
+  const lastByLearner = new Map();
+  for (const span of spans)
+    lastByLearner.set(
+      span.learner_key,
+      Math.max(lastByLearner.get(span.learner_key) ?? 0, Number(span.end_sec)),
+    );
+  const leavers = buckets.map(() => new Set());
+  for (const [learner, endSec] of lastByLearner) {
+    const index = Math.floor((endSec - 0.1) / bucketSec);
+    if (index >= 0 && index < buckets.length - 1) leavers[index].add(learner);
+  }
+  const left = [];
+  leavers.forEach((learners, i) => {
+    if (learners.size < minLearners) return;
+    const startSec = i * bucketSec;
+    const viewers = viewersBetween(spans, startSec, startSec + bucketSec).size;
+    left.push({
+      startSec,
+      left: learners.size,
+      viewers,
+      share: learners.size / viewers,
+      category: buckets[i].category ?? null,
+    });
+  });
+  left.sort((a, b) => b.left - a.left || a.startSec - b.startSec);
+  return {
+    left: left.slice(0, leftShown),
+    hiddenLeft: hiddenIn(leavers, minLearners),
+  };
 }
 
 // Did a change help? Compares learners asking before and after it, near its

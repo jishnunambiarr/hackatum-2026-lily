@@ -413,3 +413,104 @@
   width: auto;
   margin: 0;
 }
+/* Stage 2: headline, category filter, where students left, questions asked most. */
+#asked,
+#left {
+  padding-left: 1.6em;
+}
+#asked li,
+#left li {
+  margin: 12px 0;
+}
+#asked .topic {
+  display: block;
+  font-weight: 600;
+}
+#asked .bar {
+  display: block;
+  height: 10px;
+  min-width: 4px;
+  margin: 4px 0;
+  border-radius: 0 4px 4px 0;
+  background: var(--violet);
+}
+#asked .detail,
+#left .detail {
+  font-size: 14px;
+  color: var(--muted);
+}
+#left .moment {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+#left .note {
+  margin: 4px 0 0;
+}
+#insights-view .headline {
+  margin: 12px 0;
+  padding: 10px 14px;
+  border-left: 4px solid var(--insights-warn);
+  border-radius: 0 8px 8px 0;
+  background: var(--panel);
+  line-height: 1.8;
+}
+#insights-view .categories {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0;
+}
+#insights-view .category-option {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 120px;
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+#insights-view .category-option[aria-pressed="true"] {
+  border-color: var(--violet);
+  box-shadow: inset 0 0 0 1px var(--violet);
+}
+#insights-view .category-option .category-name {
+  font-weight: 600;
+}
+#insights-view .category-option .detail {
+  color: var(--muted);
+  font-size: 13px;
+}
+#insights-view .category-option .bar {
+  display: block;
+  height: 4px;
+  min-width: 4px;
+  border-radius: 2px;
+  background: var(--violet);
+}
+#insights-view .category-chip {
+  display: inline-block;
+  padding: 0 8px;
+  border: 1px solid var(--violet);
+  border-radius: 999px;
+  color: var(--violet);
+  font-size: 12px;
+  font-weight: 600;
+  vertical-align: 2px;
+}
+#insights-view .headline-item {
+  display: block;
+}
+.lecture-insights-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+#insights-view .insights-sample-notice {
+  max-width: 62ch;
+  color: var(--muted);
+}

@@ -54,6 +54,11 @@ Run the database tests with `supabase start` then `supabase test db`.
 | Questions over time | Learners asking per day, week or month, a sparkline per concept, and dashed markers for logged changes | Shows whether confusion fades or a change helped |
 | Changes you made | Professors log a change with an optional video time. Each change compares learners asking (or the share of viewers) within two minutes of that time, in the 14 days before and since | Answers "did my fix work?" |
 | New since your last visit | Questions and concepts added since this browser last opened the lecture's insights | Brings professors back to what changed |
+| Headline | The hardest moment (highest share of viewers who asked, or most learners without watch data) with its main category, and the largest viewing drop-off. Each has a play button on a recorded lecture | A professor can see where learners struggled or stopped watching (#31) |
+| Kinds of question | Learners and questions per category, as buttons that filter the question views to one category. Totals and leaving keep counting everything | Separates "why" confusion from missing definitions or notation |
+| Category on each moment | A timeline moment, its preview and its table row show the category most of its learners asked, only when at least three of them did | Tells what kind of help a hotspot needs |
+| Where students left | Up to three moments when the most learners were last seen watching, excluding the final observed moment. Shows the primary question category for each moment when enough learners contributed | Finds where the lecture lost viewers |
+| Questions asked most | Generated question summaries ranked by learners, with their typical moment and category. Follow-ups are not counted | The concrete questions to answer in the next lecture |
 | Course overview | `#course`: lectures ranked by share of viewers who asked, then questions per learner, and concepts that at least three learners asked about in two or more lectures | Recurring concepts point at missing background |
 
 ### Table contract: `lecture_watch_spans`
@@ -64,3 +69,7 @@ One row per continuous stretch of playback by one learner, written by the tutori
 
 `changed_at` (default now), optional `at_sec`, `note` of 1–120 characters. Owners and admins of the lecture read, insert and delete. No updates.
 
+
+### Sample dashboard
+
+A signed-in professor or admin can open **Professor uploads → Open sample dashboard** to explore a synthetic class. The view is labeled **Sample data**. Filtering by question type and previewing a timeline moment only use the bundled fixture. Opening the sample does not read or write student activity. Uploaded lectures retain their existing analytics views.

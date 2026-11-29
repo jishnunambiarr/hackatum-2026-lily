@@ -70,6 +70,7 @@ test("the timeline uses readable buckets and withholds moments with too few lear
     questions: 3,
     learners: 3,
     tags: [{ tag: "Tag one", count: 2 }],
+    category: null,
   });
   assert.equal(timeline.lastSec, 1190);
   assert.equal(timeline.endsAt, "question");
@@ -339,4 +340,115 @@ test("the course overview ranks lectures and finds concepts that recur in severa
       ],
     },
   ]);
+});
+
+const asked = (
+  n,
+  at_sec,
+  category,
+  question_tag = null,
+  follow_up = false,
+) => ({
+  ...row(n, "Relaxation", at_sec, follow_up, question_tag),
+  category,
+});
+
+test("categories are counted by learners and thin or missing ones are left out", () => {
+  const rows = [
+    ...[1, 2, 3, 4].map((n) => asked(n, 770, "why")),
+    asked(1, 780, "why", null, true),
+    ...[5, 6, 7].map((n) => asked(n, 2210, "definition")),
+    ...[8, 9].map((n) => asked(n, 300, "notation")),
+    // Recorded before categories existed.
+    row(10, "Relaxation", 775),
+  ];
+  const summary = summarize(rows, 3);
+  assert.deepEqual(summary.categories, [
+    { category: "why", label: "Why", learners: 4, questions: 5 },
+    { category: "definition", label: "Definition", learners: 3, questions: 3 },
+  ]);
+  assert.equal(summary.hiddenCategories, 1);
+  const { bucketSec, buckets } = summary.timeline;
+  const at = (sec) => buckets[Math.floor(sec / bucketSec)];
+  assert.equal(at(770).category, "why");
+  // Two learners: the moment and its category look like no questions at all.
+  assert.equal(at(300).category, undefined);
+});
+
+test("a moment shows a category only when enough of its learners asked that kind", () => {
+  const rows = [
+    asked(1, 10, "why"),
+    asked(2, 11, "how_to"),
+    asked(3, 12, "example"),
+  ];
+  const bucket = summarize(rows, 3).timeline.buckets.find((b) => b.learners);
+  assert.equal(bucket.learners, 3);
+  assert.equal(bucket.category, null);
+});
+
+test("questions asked most are ranked by learners, skip follow-ups and hide thin ones", () => {
+  const rows = [
+    ...[1, 2, 3, 4].map((n) =>
+      asked(n, 760 + n, "why", "Why relaxing lowers a distance"),
+    ),
+    asked(5, 770, "why", "why relaxing lowers a distance."),
+    ...[1, 2, 3].map((n) => asked(n, 790, "why", "Asked again", true)),
+    ...[6, 7, 8].map((n) =>
+      asked(n, 2210, "definition", "What decrease-key means"),
+    ),
+    ...[1, 2].map((n) => asked(n, 300, "how_to", "How to store weights")),
+  ];
+  const summary = summarize(rows, 3);
+  assert.deepEqual(summary.asked, [
+    {
+      tag: "Why relaxing lowers a distance",
+      learners: 5,
+      questions: 5,
+      typicalSec: 763,
+      category: "why",
+    },
+    {
+      tag: "What decrease-key means",
+      learners: 3,
+      questions: 3,
+      typicalSec: 2210,
+      category: "definition",
+    },
+  ]);
+  assert.equal(summary.hiddenAsked, 1);
+});
+
+test("viewer share uses only learners with observed playback in that moment", () => {
+  const rows = [1, 2, 3, 4, 5].map((n) => row(n, "A", 100));
+  const spans = [1, 2, 3, 6].map((n) => span(n, 0, 110));
+  const bucket = summarize(rows, 3, { spans }).timeline.buckets.find(
+    (moment) => moment.learners,
+  );
+  assert.equal(bucket.learners, 5);
+  assert.equal(bucket.viewers, 4);
+  assert.equal(bucket.share, 0.75);
+});
+
+test("where students left counts each learner's last watched moment, not the end", () => {
+  const rows = [1, 2, 3].map((n) => row(n, "A", 100));
+  const spans = [
+    // Four learners stop between 1:00 and 2:00; one of them came back later.
+    ...[1, 2, 3, 4].map((n) => span(n, 0, 100 + n)),
+    span(4, 300, 600),
+    // Two stop at 4:00, too few to show.
+    ...[5, 6].map((n) => span(n, 0, 250)),
+    // Three watch to the end.
+    ...[7, 8, 9].map((n) => span(n, 0, 600)),
+  ];
+  const summary = summarize(rows, 3, { spans });
+  assert.equal(summary.timeline.bucketSec, 30);
+  assert.deepEqual(
+    summary.left.map(({ startSec, left, viewers }) => ({
+      startSec,
+      left,
+      viewers,
+    })),
+    [{ startSec: 90, left: 3, viewers: 9 }],
+  );
+  assert.equal(summary.hiddenLeft, true);
 });
