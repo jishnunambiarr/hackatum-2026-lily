@@ -25,6 +25,7 @@ test("model request carries the confirmed frame and returns the validated board 
       assert.equal(url, "https://api.openai.com/v1/chat/completions");
       const request = JSON.parse(options.body);
       assert.equal(request.model, "test-model");
+      assert.deepEqual(request.response_format, { type: "json_object" });
       assert.equal(
         request.messages[1].content[0].image_url.url,
         `data:image/jpeg;base64,${input.frame}`,
@@ -130,4 +131,71 @@ test("an inline-only plan accepts normalized marks and rejects off-frame or invi
   ]) {
     assert.throws(() => validatePlan(visual({ ...mark, ...invalid }), board));
   }
+});
+
+test("an oversized whiteboard response gets one bounded repair and keeps the browser plan format", async () => {
+  const oversized = structuredClone(plan);
+  while (oversized.steps[0].commands.length < 9) {
+    oversized.steps[0].commands.push({ type: "highlight", id: "a" });
+  }
+  const corrected = structuredClone(plan);
+  for (const step of corrected.steps) step.mark = null;
+  const attempts = [];
+  const reply = (value) =>
+    Response.json({
+      choices: [{ message: { content: JSON.stringify(value) } }],
+    });
+  const result = await teach(
+    input,
+    { OPENAI_API_KEY: "test" },
+    async (_, request) => {
+      const body = JSON.parse(request.body);
+      attempts.push(body);
+      return reply(attempts.length === 1 ? oversized : corrected);
+    },
+  );
+  assert.equal(result.status, 200);
+  assert.deepEqual((await result.json()).plan, plan);
+  assert.equal(attempts.length, 2);
+  assert.equal(attempts[0].response_format.type, "json_schema");
+  assert.equal(attempts[0].response_format.json_schema.strict, true);
+  assert.equal(
+    attempts[0].response_format.json_schema.schema.properties.steps.items
+      .properties.commands.maxItems,
+    8,
+  );
+  assert.match(
+    attempts[1].messages.at(-1).content,
+    /at most eight drawing commands/,
+  );
+  assert.deepEqual(attempts[1].messages.slice(0, -1), attempts[0].messages);
+});
+
+test("provider errors and refusals are not retried", async () => {
+  for (const [response, status] of [
+    [new Response("", { status: 429 }), 502],
+    [
+      Response.json({ choices: [{ message: { refusal: "Cannot answer." } }] }),
+      422,
+    ],
+  ]) {
+    let calls = 0;
+    const result = await teach(input, { OPENAI_API_KEY: "test" }, async () => {
+      calls++;
+      return response;
+    });
+    assert.equal(result.status, status);
+    assert.equal(calls, 1);
+  }
+});
+
+test("an invalid plan after the repair returns a drawing error", async () => {
+  let calls = 0;
+  const result = await teach(input, { OPENAI_API_KEY: "test" }, async () => {
+    calls++;
+    return Response.json({ choices: [{ message: { content: "{}" } }] });
+  });
+  assert.equal(result.status, 502);
+  assert.equal(calls, 2);
+  assert.match((await result.json()).error, /couldn't build a valid drawing/);
 });
