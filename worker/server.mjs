@@ -1,3 +1,4 @@
+import { webFile } from "./web-files.mjs";
 import { readFile } from "node:fs/promises";
 import http from "node:http";
 import { readSupabaseConfig } from "./studio-config.mjs";
@@ -10,34 +11,6 @@ import {
   streamLecture,
   uploadLecture,
 } from "./library.mjs";
-
-const pages = new Map([
-  ["/", ["index.html", "text/html"]],
-  ["/lecture.js", ["lecture.js", "text/javascript"]],
-  ["/drawing.js", ["drawing.js", "text/javascript"]],
-  ["/narration.js", ["narration.js", "text/javascript"]],
-  ["/voice-input.js", ["voice-input.js", "text/javascript"]],
-  ["/images/lily.png", ["images/lily.png", "image/png"]],
-  ["/lecture.css", ["lecture.css", "text/css"]],
-  ["/auth.js", ["auth.js", "text/javascript"]],
-  ["/professor.js", ["professor.js", "text/javascript"]],
-  ["/insights.js", ["insights.js", "text/javascript"]],
-  ["/insights-summary.mjs", ["insights-summary.mjs", "text/javascript"]],
-  ["/course-insights.js", ["course-insights.js", "text/javascript"]],
-  ["/upload-checks.mjs", ["upload-checks.mjs", "text/javascript"]],
-  ["/catalog.json", ["catalog.json", "application/json"]],
-]);
-for (const name of [
-  "ai",
-  "calculus",
-  "systems",
-  "learning",
-  "algebra",
-  "networks",
-  "library",
-]) {
-  pages.set(`/images/${name}.svg`, [`images/${name}.svg`, "image/svg+xml"]);
-}
 
 export function createStudio({
   library = resolve(".lily-library"),
@@ -57,36 +30,24 @@ export function createStudio({
     response.setHeader("cross-origin-resource-policy", "same-origin");
     response.setHeader(
       "content-security-policy",
-      `default-src 'self'; connect-src 'self'${connect}; media-src 'self' blob:${connect}; object-src 'none'; frame-ancestors 'none'; base-uri 'none'`,
+      `default-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'${connect}; media-src 'self' blob:${connect}; object-src 'none'; frame-ancestors 'none'; base-uri 'none'`,
     );
     if (request.headers.host !== host)
       return json(403, { error: "Unknown host." });
     try {
       if (request.method === "GET" && request.url === "/studio-config.json")
         return json(200, { auth: authConfig, localLibrary: !authConfig });
-      if (
+      const asset =
         request.method === "GET" &&
-        request.url === "/vendor/supabase.js" &&
-        authConfig
-      ) {
-        const content = await readFile(
-          new URL(
-            "../node_modules/@supabase/supabase-js/dist/umd/supabase.js",
-            import.meta.url,
-          ),
-        );
-        response.writeHead(200, {
-          "content-type": "text/javascript; charset=utf-8",
-        });
-        return response.end(content);
-      }
-      if (request.method === "GET" && pages.has(request.url)) {
-        const [name, type] = pages.get(request.url);
-        const content = await readFile(
-          new URL("./web/" + name, import.meta.url),
-        );
-        response.writeHead(200, { "content-type": type + "; charset=utf-8" });
-        return response.end(content);
+        webFile(new URL("../dist/", import.meta.url), request.url);
+      if (asset) {
+        try {
+          const content = await readFile(asset.path);
+          response.writeHead(200, { "content-type": asset.type });
+          return response.end(content);
+        } catch (error) {
+          if (error.code !== "ENOENT") throw error;
+        }
       }
       // With Supabase configured, lectures live in Supabase Storage behind roles.
       // The unauthenticated local library would bypass them.

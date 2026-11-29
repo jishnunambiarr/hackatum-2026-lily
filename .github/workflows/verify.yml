@@ -28,8 +28,7 @@ jobs:
           - os: ubuntu-latest
             name: Linux browser sessions
           - os: macos-15
-            # Preserve the check required by the main branch rule.
-            name: macOS build and session tests
+            name: macOS browser sessions
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
     steps:

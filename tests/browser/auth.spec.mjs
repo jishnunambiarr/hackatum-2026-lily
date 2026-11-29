@@ -126,7 +126,7 @@ test("hosted build supports sign-in, session restoration, tutoring and sign-out"
   if (await page.locator("#lily-chat").isHidden())
     await page.locator("#lily-launcher").click();
   await page.locator("#question").fill("Explain A");
-  await page.getByText("Account", { exact: true }).click();
+  await page.getByRole("button", { name: "Account", exact: true }).click();
   await page.getByLabel("Email").fill(user.email);
   await page.getByLabel("Password").fill("incorrect");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
@@ -137,7 +137,7 @@ test("hosted build supports sign-in, session restoration, tutoring and sign-out"
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page.getByText(user.email)).toBeVisible();
   await page.reload();
-  await page.getByText("Account", { exact: true }).click();
+  await page.getByRole("button", { name: "Account", exact: true }).click();
   await expect(page.getByText(user.email)).toBeVisible();
   await page.goto("/#/lecture/hosted-test");
   await expect
@@ -152,13 +152,14 @@ test("hosted build supports sign-in, session restoration, tutoring and sign-out"
     plan.steps[0].narration,
   );
   expect(submissions).toBe(1);
+  await page.getByRole("button", { name: "Account", exact: true }).click();
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(
     page.getByRole("button", { name: "Sign in", exact: true }),
   ).toBeVisible();
   await expect(page.locator("#messages")).toBeEmpty();
   await page.reload();
-  await page.getByText("Account", { exact: true }).click();
+  await page.getByRole("button", { name: "Account", exact: true }).click();
   await expect(
     page.getByRole("button", { name: "Sign in", exact: true }),
   ).toBeVisible();

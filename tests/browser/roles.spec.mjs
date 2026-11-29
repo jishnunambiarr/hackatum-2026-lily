@@ -48,14 +48,13 @@ test("a new user onboards as a student and gets no professor tools", async ({
     page.getByRole("link", { name: "Professor uploads" }),
   ).toBeHidden();
   await expect(page.locator("#upload-form")).toBeHidden();
-  await expect(page.locator("#library-status")).toHaveText(
-    "No published lectures yet. Explore the demo courses below.",
-  );
+  await expect(page.locator("#recording-grid a")).toHaveCount(6);
   // Typing the address does not open the professor page for a student.
   await page.goto("/#professor");
   await expect(page.locator("#professor-view")).toBeHidden();
-  await expect(page.locator("#studio-view")).toBeVisible();
+  await expect(page.locator("#library-page")).toBeVisible();
   await page.reload();
+  await page.getByRole("button", { name: "Account", exact: true }).click();
   await expect(page.locator("#signed-in-role")).toHaveText("Student");
   await expect(onboarding).toBeHidden();
 });
@@ -114,9 +113,7 @@ test("a professor uploads a lecture with a transcript that students can play and
   await expect(page.locator("#upload-status")).toHaveText(
     '"Week 1 – Vectors" is now in the lecture library.',
   );
-  await expect(page.locator("#my-lectures")).toContainText(
-    "Week 1 – Vectors · 5 KB · captions",
-  );
+  await expect(page.locator("#my-lectures")).toContainText("5 KB · captions");
   const [lecture] = fake.lectures;
   expect(lecture.published_at).toBeTruthy();
   expect(fake.objects.get(lecture.video_path).type).toBe("video/webm");
@@ -124,9 +121,10 @@ test("a professor uploads a lecture with a transcript that students can play and
     "WEBVTT\n\n00:00:00.000 --> 00:00:01.000\nVectors have direction\n\n00:00:01.000 --> 00:00:02.000\nand length\n",
   );
 
+  await page.getByRole("button", { name: "Account", exact: true }).click();
   await page.getByRole("button", { name: "Sign out" }).click();
   await signIn(page, "student@example.test");
-  await expect(page.locator("#studio-view")).toBeVisible();
+  await expect(page.locator("#library-page")).toBeVisible();
   await page.getByRole("link", { name: /Week 1 – Vectors/ }).click();
   await expect(
     page.getByRole("heading", { name: "Week 1 – Vectors" }),
@@ -152,10 +150,11 @@ test("a professor uploads a lecture with a transcript that students can play and
   );
   expect(questions).toBe(1);
 
+  await page.getByRole("button", { name: "Account", exact: true }).click();
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page.locator("#library-page")).toBeVisible();
   await expect(page.locator("#recording-grid a")).toHaveCount(6);
-  expect(await page.locator("video").getAttribute("src")).toBeNull();
+  await expect(page.locator("video")).toHaveCount(0);
 });
 
 test("uploads the player cannot use or the budget cannot hold are refused and leave nothing behind", async ({
@@ -251,7 +250,7 @@ test("an admin changes another user's role but not their own", async ({
   await expect(
     page.getByRole("link", { name: "Professor uploads" }),
   ).toBeVisible();
-  await page.getByRole("link", { name: "Users" }).click();
+  await page.getByRole("link", { name: "Admin settings" }).click();
   await expect(page.getByLabel("Role for admin@example.test")).toBeDisabled();
   await page
     .getByLabel("Role for student@example.test")
@@ -260,9 +259,10 @@ test("an admin changes another user's role but not their own", async ({
     "student@example.test is now professor.",
   );
   expect(fake.users[1].role).toBe("professor");
+  await page.getByRole("button", { name: "Account", exact: true }).click();
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page.locator("#admin-view")).toBeHidden();
-  await expect(page.getByRole("link", { name: "Users" })).toBeHidden();
+  await expect(page.getByRole("link", { name: "Admin settings" })).toBeHidden();
 });
 
 test("signing out while a lecture is still opening never shows it", async ({
@@ -300,6 +300,7 @@ test("signing out while a lecture is still opening never shows it", async ({
   await signIn(page, "student@example.test");
   await page.getByRole("link", { name: /Private lecture/ }).click();
   const signing = await pending;
+  await page.getByRole("button", { name: "Account", exact: true }).click();
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(
     page.getByRole("button", { name: "Sign in", exact: true }),
@@ -308,7 +309,7 @@ test("signing out while a lecture is still opening never shows it", async ({
   await signing.fallback();
   await signed;
   await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 200)));
-  expect(await page.locator("video").getAttribute("src")).toBeNull();
+  await expect(page.locator("video")).toHaveCount(0);
   await expect(page.locator("#library-page")).toBeVisible();
   await expect(page.locator("#lecture-page")).toBeHidden();
 });

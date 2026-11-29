@@ -310,8 +310,8 @@ export async function fakeSupabase(page, { users, usedBytes = 0 }) {
 }
 
 export async function signIn(page, email, password = "synthetic-password") {
-  if (!(await page.locator(".account-menu").evaluate((el) => el.open)))
-    await page.locator(".account-menu summary").click();
+  if (!(await page.getByLabel("Email", { exact: true }).isVisible()))
+    await page.getByRole("button", { name: "Account", exact: true }).click();
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill(password);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();

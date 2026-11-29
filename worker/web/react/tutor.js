@@ -1,0 +1,221 @@
+import { createDrawing } from "../drawing.js";
+import { playVoice } from "../narration.js";
+// Owns asynchronous playback and canvas operations; React owns all visible state.
+export function createTutor(panel, diagram, getTarget, ui) {
+  let stage = null,
+    drawing = createDrawing(document.createElement("canvas"), panel, diagram),
+    controller,
+    utterance,
+    stopVoice,
+    animation,
+    turn = 0,
+    history = [],
+    sharing = false;
+  function remember(value) {
+    history.push(value.slice(0, 900));
+    history = history.slice(-6);
+  }
+  function stopNarration() {
+    utterance = null;
+    window.speechSynthesis?.cancel();
+    stopVoice?.();
+    stopVoice = null;
+    ui.narration("");
+  }
+  function cancel() {
+    turn++;
+    controller?.abort();
+    stopNarration();
+    cancelAnimationFrame(animation);
+    drawing.finish();
+    ui.active(false);
+    ui.next(null);
+    ui.phase("idle");
+  }
+  function reset() {
+    cancel();
+    history = [];
+    sharing = false;
+    drawing.reset();
+    ui.quiz(null);
+    ui.clear();
+  }
+  function present(plan, voiceGrants, id) {
+    let index = 0;
+    function step() {
+      if (id !== turn) return;
+      if (index === plan.steps.length) {
+        ui.active(false);
+        ui.next(null);
+        ui.phase("idle");
+        ui.quiz(plan.check);
+        return;
+      }
+      const teachingTarget = getTarget();
+      const voiceGrant = voiceGrants?.[index];
+      const current = plan.steps[index++];
+      drawing.beginStep(current.commands);
+      ui.message(current.narration);
+      remember("Lily: " + current.narration);
+      let spoken = false,
+        drawn = !current.mark && !current.commands.length,
+        advanced = false,
+        drawingStarted = false;
+      function advance() {
+        if (id !== turn || advanced || !spoken || !drawn) return;
+        advanced = true;
+        step();
+      }
+      function startDrawing() {
+        if (id !== turn || drawn || drawingStarted) return;
+        drawingStarted = true;
+        const start = performance.now();
+        function frame(now) {
+          if (id !== turn || advanced) return;
+          const p = matchMedia("(prefers-reduced-motion: reduce)").matches
+            ? 1
+            : Math.max(0, Math.min(1, (now - start) / 650));
+          drawing.paintStep(current, p);
+          if (p < 1) animation = requestAnimationFrame(frame);
+          else {
+            drawn = true;
+            advance();
+          }
+        }
+        animation = requestAnimationFrame(frame);
+      }
+
+      ui.next(() => {
+        stopNarration();
+        startDrawing();
+        spoken = true;
+        advance();
+      });
+      if (voiceGrant && teachingTarget) {
+        ui.phase("thinking");
+        ui.narration("Preparing Lily’s voice…");
+        stopVoice = playVoice(teachingTarget, current.narration, voiceGrant, {
+          start() {
+            ui.phase("explaining");
+            ui.narration("");
+            startDrawing();
+          },
+          end() {
+            ui.narration("");
+            startDrawing();
+            spoken = true;
+            advance();
+          },
+          unavailable() {
+            ui.phase("idle");
+            ui.narration(
+              "Audio unavailable. Read the caption or choose Next step.",
+            );
+            startDrawing();
+          },
+        });
+        return;
+      }
+      startDrawing();
+      if (window.speechSynthesis) {
+        ui.phase("explaining");
+        const speech = new SpeechSynthesisUtterance(current.narration);
+        utterance = speech;
+        speech.onerror = () => {
+          if (utterance === speech) ui.phase("idle");
+        };
+        speech.onend = () => {
+          if (utterance === speech) {
+            spoken = true;
+            advance();
+          }
+        };
+        window.speechSynthesis.speak(speech);
+      } else ui.phase("idle");
+    }
+    step();
+  }
+
+  async function ask(question) {
+    const video = stage?.video,
+      teachingTarget = getTarget();
+    if (!video?.getAttribute("src") || video.readyState < 2) {
+      ui.message("Open a playable lecture to ask about it.");
+      return;
+    }
+    if (!teachingTarget) {
+      ui.message("Sign in through Account to ask Lily.");
+      return;
+    }
+    if (!sharing) {
+      sharing = window.confirm(
+        "Share the current lecture frame, your question, the diagram and recent dialogue with OpenAI? When voice is available, Lily’s narration is also shared with ElevenLabs for playback.",
+      );
+      if (!sharing) return;
+    }
+    video.pause();
+    cancel();
+    const id = turn;
+    controller = new AbortController();
+    ui.quiz(null);
+    ui.message(question, true);
+    ui.submitted();
+    ui.active(true);
+    ui.phase("thinking");
+    try {
+      const still = document.createElement("canvas"),
+        scale = Math.min(
+          1,
+          1280 / Math.max(video.videoWidth, video.videoHeight),
+        );
+      still.width = Math.max(1, Math.round(video.videoWidth * scale));
+      still.height = Math.max(1, Math.round(video.videoHeight * scale));
+      still.getContext("2d").drawImage(video, 0, 0, still.width, still.height);
+      drawing.resize(still.width, still.height);
+      const response = await fetch(teachingTarget.url, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          ...teachingTarget.headers,
+        },
+        credentials: "omit",
+        signal: controller.signal,
+        body: JSON.stringify({
+          authorized: sharing,
+          voice: "elevenlabs",
+          question,
+          frame: still.toDataURL("image/jpeg", 0.78).split(",")[1],
+          board: drawing.scene(),
+          history,
+        }),
+      });
+      const result = await response.json();
+      if (id !== turn) return;
+      if (!response.ok) throw Error(result.error);
+      remember("Student: " + question);
+      present(result.plan, result.voiceGrants, id);
+    } catch (error) {
+      if (id === turn) {
+        cancel();
+        ui.message(error.message || "Couldn't answer. Try again.");
+      }
+    }
+  }
+  return {
+    ask,
+    cancel,
+    reset,
+    setStage(next) {
+      reset();
+      stage = next;
+      drawing = createDrawing(
+        next?.ink ?? document.createElement("canvas"),
+        panel,
+        diagram,
+      );
+    },
+    pause() {
+      stage?.video.pause();
+    },
+  };
+}

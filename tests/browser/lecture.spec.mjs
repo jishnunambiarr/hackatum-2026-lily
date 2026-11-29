@@ -59,9 +59,7 @@ test("semester, course and search filters lead to honest demo pages and recovera
   await page
     .getByLabel("Semester", { exact: true })
     .selectOption("Winter 2026/27");
-  await page
-    .getByRole("button", { name: "Linear Algebra", exact: true })
-    .click();
+  await page.getByRole("button", { name: /^Linear Algebra/ }).click();
   await expect(page.locator("#recording-grid a")).toHaveCount(1);
   await page.getByRole("searchbox").fill("no-such-topic");
   await expect(
@@ -92,10 +90,12 @@ test("catalog failure supports retry and unknown lecture links return to the lib
   await page.reload();
   await expect(page.locator("#library-status")).toContainText("Could not load");
   await page.unroute("**/catalog.json");
-  await page.getByRole("button", { name: "Refresh", exact: true }).click();
+  await page.getByRole("button", { name: "Retry", exact: true }).click();
   await expect(page.locator("#recording-grid a").first()).toBeVisible();
   await page.goto("/#/lecture/missing");
-  await expect(page.locator("#library-status")).toContainText("not available");
+  await expect(
+    page.getByText("This lecture is not available. Choose another recording."),
+  ).toBeVisible();
   await expect(page.locator("#lecture-page")).toBeHidden();
 });
 
@@ -146,7 +146,7 @@ test("floating Lily opens an empty chat and stays accessible on mobile and lectu
   await page.goto("/#/lecture/demo-ai");
   await expect(page.locator("#lily-launcher")).toBeVisible();
   await expect(page.locator("#board")).toBeHidden();
-  await expect(page.locator("#quiz")).toBeEmpty();
+  await expect(page.locator("#quiz")).toHaveCount(0);
   await expect(page.locator("#next")).toBeHidden();
 });
 
@@ -213,7 +213,9 @@ test("Cmd K records from the library, finishes into a draft, and Escape rejects 
   page,
 }) => {
   await mockRecognition(page);
-  await expect(page.locator("#reload-library")).toBeEnabled();
+  await expect(
+    page.getByRole("button", { name: "Refresh", exact: true }),
+  ).toHaveCount(0);
   await expect(page.locator("#recording-grid a").first()).toBeVisible();
   await page.keyboard.press("Meta+k");
   await expect(page.locator("#voice-overlay")).toBeVisible();

@@ -36,4 +36,4 @@ Run `npm ci`, `npm test`, `npx playwright install chromium` and `npm run test:br
 
 ## Main branch settings
 
-GitHub requires one approving teammate and the checks **Gateway tests** and **macOS build and session tests**. The latter retains its protected status name and now exercises browser sessions on macOS. Linux CI also exercises the browser flow.
+GitHub requires one approving teammate and the checks **Gateway tests** and **macOS browser sessions**. The **Linux browser sessions** job runs the same Playwright suite on Linux.

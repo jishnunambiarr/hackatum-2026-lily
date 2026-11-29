@@ -369,6 +369,8 @@ test("another professor gets no rows and a student cannot open the view", async 
   );
   await expect(page.locator("#topics-section")).toBeHidden();
   await expect(page.locator("#insights-video")).toBeHidden();
+  if (!(await page.getByRole("button", { name: "Sign out" }).isVisible()))
+    await page.getByRole("button", { name: "Account", exact: true }).click();
   await page.getByRole("button", { name: "Sign out" }).click();
   await signIn(page, "student@example.test");
   await page.goto("/#course");
@@ -376,7 +378,7 @@ test("another professor gets no rows and a student cannot open the view", async 
   await expect(page.locator("#course-view")).toBeHidden();
   await page.goto("/#insights/" + lectureId);
   await expect(page.locator("#insights-view")).toBeHidden();
-  await expect(page.locator("#studio-view")).toBeVisible();
+  await expect(page.locator("#library-page")).toBeVisible();
 });
 
 test("a failed pull shows a friendly message instead of the database error", async ({
