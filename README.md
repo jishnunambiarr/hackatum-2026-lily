@@ -10,16 +10,18 @@ Use Node.js 22.9 or newer and run `npm ci`. Copy [.env.example](.env.example) to
 npm start
 ```
 
-Open [the local studio](http://127.0.0.1:8787/). You can upload and play lectures before configuring a key. Only asking Lily calls the provider. The studio uses the local gateway by default.
+Open [the local studio](http://127.0.0.1:8787/). You can browse the demo catalog and play already-published local lectures before configuring a key. Only asking Lily calls the provider. The studio uses the local gateway by default.
 
-1. Expand **Instructor upload** and choose an MP4 or WebM video (up to 512 MiB). Open it from **Lecture library**. **Open local video** also lets a learner watch a private file without saving it to the library.
-2. Pause on a slide, enter a question, review the sharing checkbox, and click **Ask Lily**. Asking during playback pauses the video at the submitted frame.
-3. Watch the annotation or open the whiteboard. Read the captions, use **Next step** to advance manually, or listen where browser speech is available. Click **Stop explanation** to interrupt and ask a follow-up on the same frame.
-4. Answer the understanding check, then **Resume lecture**. Playing, seeking or changing videos clears the tutoring context.
+1. Browse **Recent lectures**, filter by semester or course, or search. Open a published recording to play it. Cards marked **Demo** show sample course entries and signal when a recording is unavailable.
+2. Open Lily’s chat, type or dictate a question, then send it. On your first question about the recording, review the sharing prompt. Lily pauses playback at the frame she uses to answer.
+3. Watch Lily annotate the slide or open the whiteboard in chat. Read each caption, choose **Next step**, or listen to the narration. Use **Stop response** to interrupt or ask a follow-up on the same frame.
+4. Answer the understanding check and resume with the player controls. Playing, seeking or changing videos clears the tutoring context.
 
 The demo binds to loopback. Uploaded lectures persist in the ignored `.lily-library/` directory on that computer. All local studio users share that library. A hosted university deployment would need instructor authentication, access-controlled media storage and a retention policy. Keep real course media and API keys out of Git. Each teammate can use their own key. For an authorized group credential, use the team's password manager.
 
 The server sends OpenAI a single JPEG of the video, the question, the current diagram and up to six dialogue entries when the learner asks. The tutor keeps conversation state in page memory. The library stores uploaded videos independently of the tutor. No desktop recording permission is needed.
+
+Lily's bottom-corner icon opens a minimal chat. **Cmd/Ctrl+K** starts or finishes voice dictation; **Esc** cancels recording or closes chat. Finishing puts an editable transcript in the composer. The first lecture question asks permission to share the frame and conversation with OpenAI and Lily’s narration with ElevenLabs when voice is configured. Each step appears as a chat caption alongside its drawing. Browser speech recognition may process audio through its speech service and is not supported everywhere. Typing remains available.
 
 ## Supabase sign-in and tutoring
 
@@ -41,11 +43,14 @@ The two `NEXT_PUBLIC_` variables are browser configuration. Keep the database pa
 
 Connect the GitHub repository and use its root as the project root. The [Vercel config](vercel.json) builds the website with `npm run build` and publishes `dist/`. For hosted tutoring, set `NEXT_PUBLIC_SUPABASE_URL` to your project's `https://<project-ref>.supabase.co` URL and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` to its publishable key in Vercel's Production and Preview environments, then redeploy. Set up the `teach` function and test account in Supabase as above. Keep the OpenAI key in the Edge Function secrets.
 
-With Supabase configured, the hosted website serves the role-based lecture library below from Supabase Storage. A build without Supabase variables can play a local video and displays a tutoring setup message.
+With Supabase configured, the hosted website serves the role-based lecture library below from Supabase Storage. A hosted build without Supabase variables displays the demo catalog.
 
 ### Roles and the professor library
 
 With Supabase configured, each user is a student, professor or admin. Professors upload lectures (MP4 or WebM up to 50 MB, with an optional `.vtt` or `.srt` transcript) to a private Storage bucket from **Professor uploads**. Students watch them with captions. Admins change roles from **Users**. Apply the migration and add admin emails as described in the [deployment notes](docs/deploy-supabase-roles.md). The [feature spec](docs/specs/roles-and-lecture-uploads.md) lists the limits and how each one is enforced.
+The hosted website serves the student catalog and dedicated lecture pages. The bundled catalog uses clearly labeled demo data and original SVG slide illustrations; no real lectures are included. The student UI has no upload or local-file controls. Role-based professor/admin publishing and private hosted media from main remain available after sign-in. The existing local upload API remains unchanged and is not a production authorization boundary. Account sign-in is under **Account**.
+
+`worker/web/catalog.json` contains course, semester, title, recorded date, duration, description, poster and demo status. Future published entries can supply a same-origin `source` path with `demo: false`; demo entries always disable playback and tutoring. Existing local `/lectures` records augment the catalog without invented course metadata. See the [student library spec](docs/specs/student-lecture-library.md) for navigation, integration boundaries and review evidence.
 
 ## Configure Lily’s voice
 

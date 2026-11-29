@@ -14,7 +14,19 @@ const response = {
   json: { plan: { ...plan, steps: [opening, ...plan.steps] } },
 };
 
-test.beforeEach(async ({ page }) => {
+let publishedId;
+test.beforeEach(async ({ page, request }) => {
+  const uploaded = await request.post("/lectures", {
+    headers: {
+      origin: "http://127.0.0.1:18787",
+      "x-lily-client": "lecture-web",
+      "content-type": "video/webm",
+      "x-lecture-name": "Synthetic lecture",
+    },
+    data: readFileSync(clip),
+  });
+  expect(uploaded.status()).toBe(201);
+  publishedId = (await uploaded.json()).id;
   // Exercise manual advancement deterministically even on machines with installed voices.
   await page.addInitScript(() =>
     Object.defineProperty(window, "speechSynthesis", {
@@ -25,142 +37,224 @@ test.beforeEach(async ({ page }) => {
   await page.goto("/");
 });
 async function selectClip(page) {
-  await page.locator("#file").setInputFiles(clip);
+  await page.goto("/#/library");
+  await expect(page.locator("#library-page")).toBeVisible();
+  await page.locator(`a[href="#/lecture/${publishedId}"]`).click();
   await expect
     .poll(() => page.locator("video").evaluate((v) => v.readyState))
     .toBeGreaterThanOrEqual(2);
 }
-async function hasInk(page) {
-  return page.locator("#ink").evaluate((canvas) =>
-    canvas
-      .getContext("2d")
-      .getImageData(0, 0, canvas.width, canvas.height)
-      .data.some((value) => value !== 0),
-  );
-}
-
-test("upload a library lecture and open it after reload", async ({ page }) => {
-  await page.getByText("Instructor upload").click();
-  await page.locator("#upload").setInputFiles(clip);
-  await expect(page.getByText("Lecture added to the library.")).toBeVisible();
-  await page.reload();
-  await expect(
-    page.locator("#library option").filter({ hasText: "lecture.webm" }),
-  ).toHaveCount(1);
-  await page.locator("#library").selectOption({ label: "lecture.webm" });
-  await expect(
-    page.getByRole("heading", { name: "lecture.webm" }),
-  ).toBeVisible();
-  await expect
-    .poll(() => page.locator("video").evaluate((v) => v.videoWidth))
-    .toBeGreaterThan(0);
-});
-
-test("consented frame gets inline ink, a whiteboard, a quiz and a clean return to playback", async ({
+test("semester, course and search filters lead to honest demo pages and recoverable empty results", async ({
   page,
 }) => {
-  const submissions = [];
+  await page.route("**/lectures", (route) => route.fulfill({ json: [] }));
+  await page.reload();
+  await expect(page.locator("#recording-grid a")).toHaveCount(6);
+  await expect(page.locator('input[type="file"]:visible')).toHaveCount(0);
+  await expect(page.locator("#lecture-page")).toBeHidden();
+  await page
+    .getByLabel("Semester", { exact: true })
+    .selectOption("Summer 2026");
+  await expect(page.locator("#recording-grid a")).toHaveCount(1);
+  await page
+    .getByLabel("Semester", { exact: true })
+    .selectOption("Winter 2026/27");
+  await page
+    .getByRole("button", { name: "Linear Algebra", exact: true })
+    .click();
+  await expect(page.locator("#recording-grid a")).toHaveCount(1);
+  await page.getByRole("searchbox").fill("no-such-topic");
+  await expect(
+    page.getByRole("heading", { name: "No lectures found" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Clear filters" }).click();
+  await page.getByRole("searchbox").fill("entropy");
+  const card = page.locator("#recording-grid a");
+  await expect(card).toHaveCount(1);
+  await card.focus();
+  await page.keyboard.press("Enter");
+  await expect(
+    page.getByRole("heading", { name: "Recording coming soon" }),
+  ).toBeVisible();
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  expect(await page.locator("video").getAttribute("src")).toBeNull();
+  await page.goBack();
+  await expect(page.getByRole("searchbox")).toHaveValue("entropy");
+  await expect(page.locator("#recording-grid a")).toHaveCount(1);
+});
+
+test("catalog failure supports retry and unknown lecture links return to the library", async ({
+  page,
+}) => {
+  await page.route("**/catalog.json", (route) =>
+    route.fulfill({ status: 503, json: {} }),
+  );
+  await page.reload();
+  await expect(page.locator("#library-status")).toContainText("Could not load");
+  await page.unroute("**/catalog.json");
+  await page.getByRole("button", { name: "Refresh", exact: true }).click();
+  await expect(page.locator("#recording-grid a").first()).toBeVisible();
+  await page.goto("/#/lecture/missing");
+  await expect(page.locator("#library-status")).toContainText("not available");
+  await expect(page.locator("#lecture-page")).toBeHidden();
+});
+
+async function mockRecognition(page) {
+  await page.addInitScript(() => {
+    window.recognitions = [];
+    window.SpeechRecognition = class {
+      constructor() {
+        window.recognitions.push(this);
+      }
+      start() {
+        this.onstart?.();
+      }
+      stop() {
+        this.stopped = true;
+      }
+      abort() {
+        this.aborted = true;
+      }
+      result(transcript, final = true) {
+        const result = [{ transcript }];
+        result.isFinal = final;
+        this.onresult?.({ results: [result] });
+      }
+    };
+  });
+  await page.reload();
+}
+
+test("floating Lily opens an empty chat and stays accessible on mobile and lecture pages", async ({
+  page,
+}) => {
+  for (const width of [320, 375, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expect(page.locator("#lily-launcher")).toBeVisible();
+    await page.locator("#lily-launcher").click();
+    await expect(page.getByRole("dialog", { name: "Lily chat" })).toBeVisible();
+    await expect(page.locator("#messages")).toBeEmpty();
+    await expect(page.locator("#question")).toBeFocused();
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+    await page.keyboard.press("Escape");
+    await expect(page.locator("#lily-chat")).toBeHidden();
+  }
+  await page.goto("/#/lecture/demo-ai");
+  await expect(page.locator("#lily-launcher")).toBeVisible();
+  await expect(page.locator("#board")).toBeHidden();
+  await expect(page.locator("#quiz")).toBeEmpty();
+  await expect(page.locator("#next")).toBeHidden();
+});
+
+test("chat sends a consented frame and runs inline drawing, whiteboard and quiz inside Lily’s chat", async ({
+  page,
+}) => {
+  const requests = [];
   await page.route("**/teach", (route) => {
-    submissions.push(route.request().postDataJSON());
+    requests.push(route.request().postDataJSON());
     return route.fulfill(response);
   });
   await selectClip(page);
-  await page.locator("#question").fill("What does the box mean?");
-  await expect(page.getByRole("button", { name: "Ask Lily" })).toBeDisabled();
-  expect(submissions).toHaveLength(0);
-  await page.locator("#grant").check();
+  await page.locator("#lily-launcher").click();
+  await page.locator("#question").fill("Explain this");
+  page.once("dialog", (dialog) => dialog.dismiss());
   await page.locator("#ask").click();
-  await expect(page.locator("#caption")).toHaveText(opening.narration);
-  expect(submissions[0].frame).toMatch(/^\/9j\//);
-  await expect.poll(() => hasInk(page)).toBe(true);
+  expect(requests).toHaveLength(0);
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.locator("#ask").click();
+  await expect(page.locator(".chat-message.lily")).toContainText(
+    opening.narration,
+  );
+  await expect(page.locator(".chat-message.lily img")).toHaveAttribute(
+    "src",
+    "/images/lily.png",
+  );
+  expect(requests[0]).toMatchObject({
+    authorized: true,
+    question: "Explain this",
+    board: { nodes: [], arrows: [] },
+  });
+  expect(requests[0].frame).toMatch(/^\/9j\//);
+  await expect
+    .poll(() =>
+      page.locator("#ink").evaluate((ink) =>
+        ink
+          .getContext("2d")
+          .getImageData(0, 0, ink.width, ink.height)
+          .data.some((value) => value !== 0),
+      ),
+    )
+    .toBe(true);
   await expect(page.locator("#board")).toBeHidden();
   for (const step of plan.steps) {
-    await page.locator("#next").click();
-    await expect(page.locator("#caption")).toHaveText(step.narration);
+    await page.getByRole("button", { name: "Next step" }).click();
+    await expect(page.locator(".chat-message.lily").last()).toContainText(
+      step.narration,
+    );
   }
   await expect(page.locator("#diagram")).toBeVisible();
-  await page.locator("#next").click();
-  await page.getByRole("button", { name: "B", exact: true }).click();
-  await expect(page.getByText("Correct.", { exact: true })).toBeVisible();
-  await page.locator("#resume").click();
-  await expect(page.locator("#board")).toBeHidden();
-  await expect(page.locator("#quiz")).toBeEmpty();
-  expect(await hasInk(page)).toBe(false);
+  await page.getByRole("button", { name: "Next step" }).click();
+  await page
+    .getByRole("button", {
+      name: plan.check.choices[plan.check.answer],
+      exact: true,
+    })
+    .click();
+  await expect(page.locator("#quiz")).toContainText("Correct.");
+  await page.getByRole("link", { name: "Back to lecture library" }).click();
+  await expect(page.locator("#messages")).toBeEmpty();
 });
 
-test("replacing a lecture aborts the pending explanation and requires fresh consent", async ({
+test("Cmd K records from the library, finishes into a draft, and Escape rejects late speech", async ({
   page,
 }) => {
-  let intercept;
-  const pending = new Promise((resolve) => {
-    intercept = resolve;
+  await mockRecognition(page);
+  await expect(page.locator("#reload-library")).toBeEnabled();
+  await expect(page.locator("#recording-grid a").first()).toBeVisible();
+  await page.keyboard.press("Meta+k");
+  await expect(page.locator("#voice-overlay")).toBeVisible();
+  await expect(page.locator("#lily-chat")).toBeHidden();
+  await page.evaluate(() => window.recognitions[0].result("What is entropy?"));
+  await page.keyboard.press("Meta+k");
+  await page.evaluate(() => window.recognitions[0].onend());
+  await expect(page.locator("#voice-overlay")).toBeHidden();
+  await expect(page.locator("#lily-chat")).toBeVisible();
+  await expect(page.locator("#question")).toHaveValue("What is entropy?");
+  await page.keyboard.press("Control+k");
+  await page.keyboard.press("Escape");
+  await page.evaluate(() => {
+    window.recognitions[1].result("stale");
+    window.recognitions[1].onend();
   });
-  await page.route("**/teach", (route) => intercept(route));
+  await expect(page.locator("#question")).toHaveValue("What is entropy?");
+  expect(await page.evaluate(() => window.recognitions[1].aborted)).toBe(true);
+  await page.keyboard.press("Control+k");
+  await page.evaluate(() =>
+    window.recognitions[2].onerror({ error: "not-allowed" }),
+  );
+  await expect(page.locator("#voice-status")).toContainText("denied");
+  await expect(page.locator("#question")).toBeEditable();
+});
+
+test("closing chat cancels pending answers", async ({ page }) => {
   await selectClip(page);
-  await page.locator("#grant").check();
-  await page.locator("#question").fill("Explain");
+  let resolveRequest;
+  const pending = new Promise((resolve) => (resolveRequest = resolve));
+  await page.route("**/teach", (route) => resolveRequest(route));
+  await page.locator("#lily-launcher").click();
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.locator("#question").fill("Why?");
   await page.locator("#ask").click();
   const request = await pending;
-  await selectClip(page);
+  await page.locator("#close-chat").click();
   await request.fulfill(response);
-  await expect(page.locator("#caption")).toBeEmpty();
-  await expect(page.locator("#grant")).not.toBeChecked();
-  await expect(page.locator("#ask")).toBeDisabled();
-  expect(await hasInk(page)).toBe(false);
-});
-
-test("Stop cancels narration and a follow-up keeps only the presented steps", async ({
-  page,
-}) => {
-  await page.evaluate(() => {
-    window.voicesForTest = [];
-    Object.defineProperty(window, "speechSynthesis", {
-      value: {
-        speak(utterance) {
-          window.voicesForTest.push(utterance);
-        },
-        cancel() {
-          window.cancellations = (window.cancellations ?? 0) + 1;
-        },
-      },
-      configurable: true,
-    });
-  });
-  const submissions = [];
-  await page.route("**/teach", (route) => {
-    submissions.push(route.request().postDataJSON());
-    const nextPlan =
-      submissions.length === 1
-        ? plan
-        : {
-            ...plan,
-            steps: [
-              {
-                narration: "Revisit A.",
-                commands: [{ type: "highlight", id: "a" }],
-              },
-            ],
-          };
-    return route.fulfill({ json: { plan: nextPlan } });
-  });
-  await selectClip(page);
-  await page.locator("#grant").check();
-  await page.locator("#question").fill("Draw a diagram.");
-  await page.locator("#ask").click();
-  await expect(page.locator("#diagram")).toHaveAccessibleName("A");
-  const before = await page.evaluate(() => window.cancellations);
-  await page.locator("#stop").click();
-  await page.evaluate(() => window.voicesForTest[0].onend());
-  expect(await page.evaluate(() => window.cancellations)).toBeGreaterThan(
-    before,
+  await expect(page.locator(".chat-message.lily")).toHaveCount(0);
+  await expect(page.locator("#lily-character")).toHaveAttribute(
+    "data-state",
+    "idle",
   );
-  await expect(page.locator("#caption")).toContainText("Stopped");
-  await page.locator("#question").fill("Explain A again.");
-  await page.locator("#ask").click();
-  await expect.poll(() => submissions.length).toBe(2);
-  expect(submissions[1].board.nodes.map((node) => node.id)).toEqual(["a"]);
-  expect(submissions[1].history).toEqual([
-    "Student: Draw a diagram.",
-    "Lily: Start at A.",
-  ]);
 });

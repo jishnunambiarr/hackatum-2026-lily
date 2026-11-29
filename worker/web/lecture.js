@@ -1,62 +1,182 @@
 import { connectAuth } from "./auth.js";
-import { playVoice } from "./narration.js";
 import { mountRoleViews } from "./professor.js";
+import { connectVoice } from "./voice-input.js";
+import { createDrawing } from "./drawing.js";
+import { playVoice } from "./narration.js";
 const el = (id) => document.getElementById(id);
 const video = el("video");
-const ink = el("ink");
-const ctx = ink.getContext("2d");
-let url,
-  captionUrl,
-  openId = null,
-  openRemote = false,
-  opens = 0,
-  controller,
+const drawing = createDrawing(el("ink"), el("board"), el("diagram"));
+let controller,
   utterance,
   stopVoice,
   animation,
-  turn = 0;
-let board = { nodes: [], arrows: [] },
+  turn = 0,
+  history = [],
+  sharing = false;
+function enableAsk() {
+  voice.refresh();
+  el("ask").disabled = voice.busy() || !el("question").value.trim();
+}
+function stopNarration() {
+  utterance = null;
+  window.speechSynthesis?.cancel();
+  stopVoice?.();
+  stopVoice = null;
+  el("narration-status").textContent = "";
+}
+function cancel() {
+  turn++;
+  controller?.abort();
+  stopNarration();
+  cancelAnimationFrame(animation);
+  drawing.finish();
+  el("next").hidden = el("stop").hidden = true;
+  el("next").onclick = null;
+  setLilyState("idle");
+}
+function reset() {
+  voice.cancel();
+  cancel();
   history = [];
-
+  sharing = false;
+  drawing.reset();
+  el("quiz").replaceChildren();
+  el("messages").replaceChildren();
+}
+function openChat() {
+  el("lily-chat").hidden = false;
+  el("lily-launcher").setAttribute("aria-expanded", "true");
+  el("question").focus();
+}
+function closeChat() {
+  voice.cancel();
+  cancel();
+  el("lily-chat").hidden = true;
+  el("lily-launcher").setAttribute("aria-expanded", "false");
+  el("lily-launcher").focus();
+}
+function message(value, student = false) {
+  const row = document.createElement("div");
+  row.className = student ? "chat-message student" : "chat-message lily";
+  if (!student) {
+    const avatar = document.createElement("img");
+    avatar.src = "/images/lily.png";
+    avatar.alt = "Lily";
+    row.append(avatar);
+  }
+  const body = document.createElement("p");
+  body.textContent = value;
+  row.append(body);
+  el("messages").append(row);
+  row.scrollIntoView({ block: "nearest" });
+  return row;
+}
+el("lily-launcher").onclick = () =>
+  el("lily-chat").hidden ? openChat() : closeChat();
+el("close-chat").onclick = closeChat;
 let teachingTarget = null,
-  account = null;
-const accountKey = (state) =>
-  state ? `${state.mode}:${state.user?.id}:${state.role}` : "";
-const updateViews = mountRoleViews({
-  onLibraryChanged: () => loadLibrary(),
-  onLeaveStudio() {
+  account = null,
+  captionUrl = null,
+  opens = 0,
+  libraryLoads = 0;
+let catalog = [],
+  localLibrary = false,
+  selectedCourse = "all",
+  currentLecture = null;
+function setLilyState(state) {
+  el("lily-character").dataset.state = state;
+  document
+    .querySelectorAll(".chat-message.lily")
+    .forEach((row) => (row.dataset.state = "idle"));
+  if (state === "explaining")
+    el("messages").lastElementChild?.setAttribute("data-state", state);
+}
+const voice = connectVoice({
+  input: el("question"),
+  button: el("record-question"),
+  status: el("voice-status"),
+  preview: el("voice-preview"),
+  available: () => true,
+  beforeStart: () => {
     video.pause();
     cancel();
   },
+  changed: (active) => {
+    el("voice-overlay").hidden = !active;
+    setLilyState(active ? "listening" : "idle");
+    if (!active) openChat();
+    enableAsk();
+  },
 });
-// state: { mode: "local", target } for the Node studio, the Supabase account
-// state from connectAuth, or null while signed out or onboarding.
+function record() {
+  voice.toggle();
+  if (!voice.busy()) openChat();
+}
+el("voice-start").onclick = record;
+el("cancel-recording").onclick = () => voice.cancel();
+document.addEventListener("keydown", (event) => {
+  if (event.repeat || event.isComposing || event.altKey) return;
+  if (
+    (event.metaKey || event.ctrlKey) &&
+    !event.shiftKey &&
+    event.key.toLowerCase() === "k"
+  ) {
+    event.preventDefault();
+    record();
+  } else if (event.key === "Escape") {
+    if (voice.busy()) voice.cancel();
+    else closeChat();
+  }
+});
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) voice.cancel();
+});
+window.addEventListener("pagehide", () => {
+  voice.cancel();
+  cancel();
+});
+const accountKey = (state) =>
+  state ? state.mode + ":" + state.user?.id + ":" + state.role : "";
+const updateViews = mountRoleViews({
+  onLibraryChanged: () => loadLibrary(),
+  onLeaveStudio: () => {
+    video.pause();
+    reset();
+    opens++;
+  },
+});
 function updateAccount(state, identityChanged) {
   const libraryChanged = accountKey(state) !== accountKey(account);
   account = state;
   teachingTarget = state?.target ?? null;
-  updateViews(state);
-  el("library-nav").hidden = !state;
-  el("local-upload").hidden = state?.mode !== "local";
-  // Any account change invalidates a lecture that is still opening, so a
-  // signed URL fetched for the previous account can never be displayed.
   if (identityChanged || libraryChanged) opens++;
+  if (libraryChanged) {
+    catalog = catalog.filter((item) => !item.remote);
+    if (currentLecture?.remote) {
+      currentLecture = null;
+      showLibrary();
+      route(false);
+    }
+    renderFilters();
+    renderCatalog();
+  }
+  updateViews(state);
   if (identityChanged) {
     reset();
-    el("grant").checked = false;
+    sharing = false;
     el("question").value = "";
-    // A signed-out or different user must not keep another account's lecture.
-    if (openRemote) closeLecture();
   }
-  if (libraryChanged) loadLibrary();
+  if (libraryChanged) loadLibrary().then(() => route(false));
   enableAsk();
 }
 async function startStudio() {
   try {
     const response = await fetch("/studio-config.json");
-    if (!response.ok) throw new Error();
-    const { auth, localLibrary } = await response.json();
+    if (!response.ok) throw Error();
+    const { auth, localLibrary: local } = await response.json();
+    localLibrary = local;
     if (auth) {
+      el("local-account").hidden = true;
       await connectAuth(auth, updateAccount);
     } else if (localLibrary) {
       updateAccount(
@@ -69,51 +189,180 @@ async function startStudio() {
         },
         false,
       );
-    } else {
-      el("account").hidden = false;
-      el("account-status").textContent =
-        "Tutoring is unavailable until Supabase is configured.";
     }
   } catch {
-    el("account").hidden = false;
-    el("account-status").textContent =
-      "Could not load studio settings. Refresh to retry.";
+    el("local-account").textContent =
+      "Could not load account settings. Refresh to retry.";
+  }
+  await loadLibrary();
+  route(false);
+}
+const text = (tag, className, value) => {
+  const node = document.createElement(tag);
+  node.className = className;
+  node.textContent = value;
+  return node;
+};
+function renderFilters() {
+  const semester = el("semester").value;
+  el("semester").replaceChildren(new Option("All semesters", "all"));
+  [...new Set(catalog.map((item) => item.semester))].forEach((value) =>
+    el("semester").add(new Option(value, value)),
+  );
+  el("semester").value = [...el("semester").options].some(
+    (option) => option.value === semester,
+  )
+    ? semester
+    : "all";
+  const courses = [
+    ...new Set(
+      catalog
+        .filter(
+          (item) =>
+            el("semester").value === "all" ||
+            item.semester === el("semester").value,
+        )
+        .map((item) => item.course),
+    ),
+  ];
+  if (!courses.includes(selectedCourse)) selectedCourse = "all";
+  el("courses").replaceChildren();
+  for (const course of ["all", ...courses]) {
+    const button = text(
+      "button",
+      "",
+      course === "all" ? "All courses" : course,
+    );
+    button.type = "button";
+    button.setAttribute("aria-pressed", String(course === selectedCourse));
+    button.onclick = () => {
+      selectedCourse = course;
+      [...el("courses").children].forEach((node) =>
+        node.setAttribute("aria-pressed", String(node === button)),
+      );
+      showLibrary();
+      renderCatalog();
+    };
+    el("courses").append(button);
   }
 }
-function enableAsk() {
-  el("ask").disabled =
-    !teachingTarget ||
-    !el("grant").checked ||
-    video.readyState < 2 ||
-    !el("question").value.trim();
+function renderCatalog() {
+  const query = el("search").value.trim().toLocaleLowerCase();
+  const items = catalog.filter(
+    (item) =>
+      (el("semester").value === "all" ||
+        item.semester === el("semester").value) &&
+      (selectedCourse === "all" || item.course === selectedCourse) &&
+      (item.title + " " + item.course).toLocaleLowerCase().includes(query),
+  );
+  el("recording-grid").replaceChildren();
+  for (const item of items) {
+    const card = document.createElement("a");
+    card.className = "recording";
+    card.href = "#/lecture/" + encodeURIComponent(item.id);
+    const thumb = document.createElement("div");
+    thumb.className = "thumbnail";
+    const image = document.createElement("img");
+    image.src = item.poster;
+    image.alt = "";
+    image.loading = "lazy";
+    image.width = 640;
+    image.height = 360;
+    thumb.append(image);
+    if (item.demo) thumb.append(text("span", "badge", "Demo"));
+    if (item.duration) thumb.append(text("span", "duration", item.duration));
+    card.append(
+      thumb,
+      text("p", "recording-course", item.course),
+      text("h2", "recording-title", item.title),
+      text(
+        "p",
+        "recording-date",
+        item.recorded
+          ? new Date(item.recorded).toLocaleDateString(undefined, {
+              year: "numeric",
+              month: "short",
+              day: "numeric",
+            })
+          : "Recording date not provided",
+      ),
+    );
+    el("recording-grid").append(card);
+  }
+  el("result-count").textContent =
+    items.length + (items.length === 1 ? " lecture" : " lectures");
+  el("no-results").hidden = items.length > 0;
 }
-function stopNarration() {
-  utterance = null;
-  window.speechSynthesis?.cancel();
-  stopVoice?.();
-  stopVoice = null;
-  el("voice-status").textContent = "";
-}
-function cancel() {
-  turn++;
-  controller?.abort();
-  stopNarration();
-  cancelAnimationFrame(animation);
-  if (board.nodes.length) renderBoard();
-  ctx.clearRect(0, 0, ink.width, ink.height);
-  el("next").hidden = el("stop").hidden = true;
-  el("next").onclick = null;
-}
-function reset() {
-  cancel();
-  board = { nodes: [], arrows: [] };
-  history = [];
-  el("board").hidden = true;
-  el("board").open = false;
-  el("diagram").setAttribute("aria-label", "Concept diagram");
-  el("caption").textContent = "";
-  el("quiz").replaceChildren();
-  el("resume").hidden = true;
+async function loadLibrary() {
+  const loading = ++libraryLoads;
+  const identity = account;
+  el("reload-library").disabled = true;
+  el("library-status").textContent = "Loading lectures…";
+  try {
+    const response = await fetch("/catalog.json");
+    if (!response.ok) throw Error();
+    const demos = await response.json();
+    let published = [];
+    let failure = false;
+    try {
+      if (identity?.mode === "supabase") {
+        const { data, error } = await identity.client
+          .from("lectures")
+          .select("id,title,video_path,transcript_path")
+          .not("published_at", "is", null)
+          .order("created_at", { ascending: false });
+        if (error) throw error;
+        published = data.map((item) => ({
+          ...item,
+          remote: true,
+          source: null,
+        }));
+      } else if (localLibrary) {
+        const result = await fetch("/lectures");
+        if (!result.ok) throw Error();
+        published = (await result.json()).map((item) => ({
+          ...item,
+          source: "/lectures/" + item.id,
+        }));
+      }
+    } catch {
+      failure = true;
+    }
+    if (loading !== libraryLoads) return;
+    catalog = [
+      ...published.map((item) => ({
+        ...item,
+        course: "Published lectures",
+        semester: "Unassigned semester",
+        description:
+          "Course details and materials have not been added to this recording yet.",
+        poster: "/images/library.svg",
+      })),
+      ...demos.map((item) => ({
+        ...item,
+        source:
+          !item.demo &&
+          typeof item.source === "string" &&
+          item.source.startsWith("/") &&
+          new URL(item.source, location.origin).origin === location.origin
+            ? item.source
+            : null,
+      })),
+    ];
+    renderFilters();
+    renderCatalog();
+    el("library-status").textContent = failure
+      ? "Could not load published lectures. Refresh to retry. Demo courses are still available."
+      : identity?.mode === "supabase" && !published.length
+        ? "No published lectures yet. Explore the demo courses below."
+        : "";
+  } catch {
+    if (loading === libraryLoads)
+      el("library-status").textContent =
+        "Could not load the lecture catalog. Refresh to retry.";
+  } finally {
+    if (loading === libraryLoads) el("reload-library").disabled = false;
+  }
 }
 function setCaptions(blob) {
   video.querySelectorAll("track").forEach((track) => track.remove());
@@ -128,299 +377,130 @@ function setCaptions(blob) {
   track.src = captionUrl;
   video.append(track);
 }
-function openLecture(
-  source,
-  title,
-  { id = null, remote = false, captions = null } = {},
-) {
-  reset();
-  el("grant").checked = false;
-  el("question").value = "";
-  el("ask").disabled = true;
-  if (url) URL.revokeObjectURL(url);
-  url = source.startsWith("blob:") ? source : null;
-  openId = id;
-  openRemote = remote;
-  setCaptions(captions);
-  // Storage serves media cross-origin. CORS keeps the frame readable for Ask.
-  video.crossOrigin = remote ? "anonymous" : null;
-  video.src = source;
-  el("title").textContent = title;
-  el("empty").hidden = true;
+function showLibrary() {
+  if (location.hash !== "#/library") location.hash = "/library";
 }
-function closeLecture() {
-  opens++;
-  reset();
-  if (url) URL.revokeObjectURL(url);
-  url = null;
-  openId = null;
-  openRemote = false;
-  setCaptions(null);
-  video.removeAttribute("src");
-  video.load();
-  el("library").value = "";
-  el("title").textContent = "Lecture studio";
-  el("empty").hidden = false;
-}
-
-el("file").onchange = () => {
-  const file = el("file").files[0];
-  if (!file) return;
-  opens++;
-  el("library").value = "";
-  el("library-status").textContent = "";
-  if (location.hash && location.hash !== "#studio") location.hash = "#studio";
-  openLecture(URL.createObjectURL(file), file.name);
-  el("file").value = "";
-};
-
-const library = el("library");
-function addLecture(lecture) {
-  if (
-    !Array.from(library.options).some((option) => option.value === lecture.id)
-  )
-    library.add(new Option(lecture.title, lecture.id));
-}
-const remoteLectures = new Map();
-let libraryLoads = 0;
-async function loadLibrary() {
-  const id = ++libraryLoads;
-  for (const option of Array.from(library.options).slice(1)) option.remove();
-  remoteLectures.clear();
-  el("library-status").textContent = "";
-  if (!account) return;
-  try {
-    let lectures;
-    if (account.mode === "local") {
-      const result = await fetch("/lectures");
-      if (!result.ok) throw Error();
-      lectures = await result.json();
-    } else {
-      const { data, error } = await account.client
-        .from("lectures")
-        .select("id,title,video_path,transcript_path")
-        .not("published_at", "is", null)
-        .order("created_at", { ascending: false });
-      if (error) throw error;
-      lectures = data;
-    }
-    if (id !== libraryLoads) return;
-    for (const lecture of lectures) {
-      if (account.mode === "supabase") remoteLectures.set(lecture.id, lecture);
-      addLecture(lecture);
-    }
-    library.value = openId ?? "";
-    if (!lectures.length && account.mode === "supabase")
-      el("library-status").textContent = canUploadRole()
-        ? "No lectures yet. Add one from Professor uploads."
-        : "No lectures yet. Check back once your professor uploads one.";
-  } catch {
-    if (id === libraryLoads)
-      el("library-status").textContent =
-        "Could not load the library. Refresh to retry.";
-  }
-}
-function canUploadRole() {
-  return ["professor", "admin"].includes(account?.role);
-}
-library.onchange = async () => {
-  const id = library.value;
-  if (!id) return;
-  const title = library.selectedOptions[0].text;
+async function route(focus = true) {
   const opening = ++opens;
-  if (account?.mode !== "supabase")
-    return openLecture("/lectures/" + id, title, { id });
-  const lecture = remoteLectures.get(id);
-  const storage = account.client.storage;
-  el("library-status").textContent = "Opening the lecture…";
+  let id;
   try {
-    const [signed, captions] = await Promise.all([
-      storage.from("lectures").createSignedUrl(lecture.video_path, 3600),
-      lecture.transcript_path
-        ? storage.from("lecture-captions").download(lecture.transcript_path)
-        : null,
-    ]);
-    if (opening !== opens) return;
-    if (signed.error || captions?.error) throw Error();
-    el("library-status").textContent = "";
-    openLecture(signed.data.signedUrl, title, {
-      id,
-      remote: true,
-      captions: captions?.data ?? null,
-    });
+    id = location.hash.startsWith("#/lecture/")
+      ? decodeURIComponent(location.hash.slice(10))
+      : null;
   } catch {
-    if (opening === opens)
-      el("library-status").textContent =
-        "Could not open that lecture. Try again.";
+    id = "invalid";
   }
-};
-el("upload").onchange = async (event) => {
-  const input = event.target;
-  const file = input.files[0];
-  if (!file) return;
-  input.disabled = true;
-  el("library-status").textContent = "Uploading lecture…";
-  try {
-    const result = await fetch("/lectures", {
-      method: "POST",
-      headers: {
-        "content-type": file.type,
-        "x-lily-client": "lecture-web",
-        "x-lecture-name": encodeURIComponent(file.name),
-      },
-      body: file,
-    });
-    const lecture = await result.json();
-    if (!result.ok) throw Error(lecture.error);
-    addLecture(lecture);
-    el("library-status").textContent = "Lecture added to the library.";
-  } catch (error) {
-    el("library-status").textContent =
-      error.message || "Upload failed. Try again.";
-  } finally {
-    input.disabled = false;
-    input.value = "";
-  }
-};
-video.onloadeddata = enableAsk;
-video.onplay = video.onseeking = reset;
-video.onerror = () => {
+  const lecture = catalog.find((item) => item.id === id);
+  video.pause();
   reset();
-  el("caption").textContent = "This browser could not play that video.";
+  video.removeAttribute("src");
+  setCaptions(null);
+  video.removeAttribute("crossorigin");
+  video.load();
+  currentLecture = lecture ?? null;
+  sharing = false;
+  el("question").value = "";
+  el("library-page").hidden = Boolean(lecture);
+  el("lecture-page").hidden = !lecture;
+  if (!lecture) {
+    document.title = "Lily · Lecture library";
+    if (id)
+      el("library-status").textContent =
+        "This lecture is not available. Choose another recording from the library.";
+    renderCatalog();
+    if (focus && document.activeElement !== el("search"))
+      el("main-content").focus();
+    enableAsk();
+    return;
+  }
+  document.title = lecture.title + " · Lily";
+  el("title").textContent = lecture.title;
+  el("lecture-course").textContent = lecture.course;
+  el("lecture-meta").textContent =
+    lecture.semester +
+    (lecture.duration ? " · " + lecture.duration : "") +
+    (lecture.demo ? " · Demo lecture" : "");
+
+  el("lecture-poster").src = lecture.poster;
+  el("empty").hidden = Boolean(lecture.source || lecture.remote);
+  video.hidden = !lecture.source && !lecture.remote;
+  el("media-status").textContent =
+    lecture.source || lecture.remote ? "Loading video…" : "";
+  if (lecture.remote) {
+    const identity = account;
+    lecture.source = null;
+
+    enableAsk();
+    if (focus) el("title").focus();
+    try {
+      if (identity?.mode !== "supabase") throw Error();
+      const storage = identity.client.storage;
+      const [signed, captions] = await Promise.all([
+        storage.from("lectures").createSignedUrl(lecture.video_path, 3600),
+        lecture.transcript_path
+          ? storage.from("lecture-captions").download(lecture.transcript_path)
+          : null,
+      ]);
+      if (opening !== opens || accountKey(identity) !== accountKey(account))
+        return;
+      if (signed.error || captions?.error) throw Error();
+      video.crossOrigin = "anonymous";
+      setCaptions(captions?.data ?? null);
+      lecture.source = signed.data.signedUrl;
+    } catch {
+      if (opening !== opens) return;
+      el("media-status").textContent =
+        "Could not open this recording. Return to the library and reopen it to retry.";
+      enableAsk();
+      return;
+    }
+  }
+  if (lecture.source) video.src = lecture.source;
+
+  enableAsk();
+  if (focus) el("title").focus();
+}
+el("search").oninput = () => {
+  showLibrary();
+  renderCatalog();
+};
+el("semester").onchange = () => {
+  renderFilters();
+  showLibrary();
+  renderCatalog();
+};
+el("clear-filters").onclick = () => {
+  el("search").value = "";
+  el("semester").value = "all";
+  selectedCourse = "all";
+  renderFilters();
+  renderCatalog();
+  el("search").focus();
+};
+el("reload-library").onclick = loadLibrary;
+window.addEventListener("hashchange", () => {
+  if (location.hash !== "#main-content") route();
+});
+video.onloadeddata = () => {
+  el("media-status").textContent = "";
   enableAsk();
 };
-el("grant").onchange = () => {
-  if (!el("grant").checked) reset();
+video.onplay = () => {
+  // A queued play event can arrive after Ask Lily has already paused playback.
+  if (!video.paused) reset();
+};
+video.onseeking = reset;
+video.onerror = () => {
+  reset();
+  el("media-status").textContent =
+    "This recording could not be played. Return to the library and reopen it, or try a browser that supports its codec.";
   enableAsk();
 };
 el("question").oninput = enableAsk;
-el("stop").onclick = () => {
-  cancel();
-  el("caption").textContent = "Stopped. Ask a follow-up or resume the lecture.";
-};
-el("resume").onclick = () =>
-  video.play().catch(() => {
-    el("caption").textContent = "Use the video controls to resume.";
-  });
-
-function paint(mark, progress) {
-  const w = ink.width,
-    h = ink.height;
-  ctx.clearRect(0, 0, w, h);
-  const x = mark.x1 * w,
-    y = mark.y1 * h,
-    dx = (mark.x2 - mark.x1) * w,
-    dy = (mark.y2 - mark.y1) * h;
-  ctx.beginPath();
-  if (mark.kind === "circle") {
-    ctx.ellipse(
-      x + dx / 2,
-      y + dy / 2,
-      Math.abs(dx / 2),
-      Math.abs(dy / 2),
-      0,
-      -Math.PI / 2,
-      2 * Math.PI * progress - Math.PI / 2,
-    );
-  } else {
-    ctx.moveTo(x, y);
-    ctx.lineTo(x + dx * progress, y + dy * progress);
-    if (progress === 1 && mark.kind === "pointer") {
-      const angle = Math.atan2(dy, dx);
-      for (const offset of [-0.5, 0.5]) {
-        ctx.moveTo(x + dx, y + dy);
-        ctx.lineTo(
-          x + dx - 12 * Math.cos(angle + offset),
-          y + dy - 12 * Math.sin(angle + offset),
-        );
-      }
-    }
-  }
-  ctx.lineCap = "round";
-  ctx.strokeStyle = "#222";
-  ctx.lineWidth = 7;
-  ctx.stroke();
-  ctx.strokeStyle = "#ffdb52";
-  ctx.lineWidth = 3.5;
-  ctx.stroke();
-}
-function drawBoard(commands) {
-  for (const c of commands) {
-    if (c.type === "node")
-      board.nodes.push({ id: c.id, text: c.text, highlighted: false });
-    else if (c.type === "arrow")
-      board.arrows.push({ from: c.from, to: c.to, text: c.text });
-    else {
-      const node = board.nodes.find((n) => n.id === c.id);
-      if (c.type === "highlight") node.highlighted = true;
-      else if (c.type === "updateText") node.text = c.text;
-    }
-  }
-}
-
-function renderBoard(commands = [], progress = 1) {
-  if (!board.nodes.length) return;
-  el("board").hidden = false;
-  const g = el("diagram").getContext("2d");
-  g.clearRect(0, 0, 800, 320);
-  const positions = new Map(
-    board.nodes.map((node, i) => {
-      const angle = (2 * Math.PI * i) / board.nodes.length;
-      return [
-        node.id,
-        board.nodes.length === 1
-          ? [400, 160]
-          : [400 + 240 * Math.cos(angle), 160 + 105 * Math.sin(angle)],
-      ];
-    }),
-  );
-  g.font = "16px system-ui";
-  g.textAlign = "center";
-  g.strokeStyle = "#315748";
-  for (const edge of board.arrows) {
-    const [x, y] = positions.get(edge.from),
-      [tx, ty] = positions.get(edge.to);
-    const angle = Math.atan2(ty - y, tx - x);
-    const inset = Math.min(
-      71 / Math.max(0.001, Math.abs(Math.cos(angle))),
-      19 / Math.max(0.001, Math.abs(Math.sin(angle))),
-    );
-    const ex = tx - inset * Math.cos(angle),
-      ey = ty - inset * Math.sin(angle);
-    const added = commands.some(
-      (c) => c.type === "arrow" && c.from === edge.from && c.to === edge.to,
-    );
-    const fraction = added ? progress : 1;
-    g.beginPath();
-    g.moveTo(x, y);
-    g.lineTo(x + (ex - x) * fraction, y + (ey - y) * fraction);
-    if (fraction === 1)
-      for (const offset of [-0.5, 0.5]) {
-        g.moveTo(ex, ey);
-        g.lineTo(
-          ex - 12 * Math.cos(angle + offset),
-          ey - 12 * Math.sin(angle + offset),
-        );
-      }
-    g.stroke();
-    g.fillStyle = "#262823";
-    if (fraction === 1) g.fillText(edge.text, (x + tx) / 2, (y + ty) / 2 - 7);
-  }
-  for (const node of board.nodes) {
-    const [x, y] = positions.get(node.id);
-    g.globalAlpha = commands.some((c) => c.type === "node" && c.id === node.id)
-      ? progress
-      : 1;
-    g.fillStyle = node.highlighted ? "#ffe18b" : "#e6f1eb";
-    g.fillRect(x - 70, y - 18, 140, 36);
-    g.fillStyle = "#18261f";
-    g.fillText(node.text, x, y + 5, 132);
-    g.globalAlpha = 1;
-  }
-  el("diagram").setAttribute(
-    "aria-label",
-    board.nodes.map((n) => n.text).join(", "),
-  );
+el("stop").onclick = cancel;
+function remember(value) {
+  history.push(value.slice(0, 900));
+  history = history.slice(-6);
 }
 function showCheck(check) {
   const question = document.createElement("p");
@@ -437,10 +517,6 @@ function showCheck(check) {
   });
   el("quiz").append(feedback);
 }
-function remember(text) {
-  history.push(text.slice(0, 900));
-  history = history.slice(-6);
-}
 function present(plan, voiceGrants, id) {
   let index = 0;
   function step() {
@@ -448,15 +524,14 @@ function present(plan, voiceGrants, id) {
     if (index === plan.steps.length) {
       el("next").hidden = el("stop").hidden = true;
       el("next").onclick = null;
+      setLilyState("idle");
       showCheck(plan.check);
       return;
     }
     const voiceGrant = voiceGrants?.[index];
     const current = plan.steps[index++];
-    ctx.clearRect(0, 0, ink.width, ink.height);
-    drawBoard(current.commands);
-    if (current.commands.length && !current.mark) el("board").open = true;
-    el("caption").textContent = current.narration;
+    drawing.beginStep(current.commands);
+    message(current.narration);
     remember("Lily: " + current.narration);
     let spoken = false,
       drawn = !current.mark && !current.commands.length,
@@ -476,8 +551,7 @@ function present(plan, voiceGrants, id) {
         const p = matchMedia("(prefers-reduced-motion: reduce)").matches
           ? 1
           : Math.max(0, Math.min(1, (now - start) / 650));
-        if (current.mark) paint(current.mark, p);
-        if (current.commands.length) renderBoard(current.commands, p);
+        drawing.paintStep(current, p);
         if (p < 1) animation = requestAnimationFrame(frame);
         else {
           drawn = true;
@@ -494,20 +568,23 @@ function present(plan, voiceGrants, id) {
       advance();
     };
     if (voiceGrant && teachingTarget) {
-      el("voice-status").textContent = "Preparing Lily’s voice…";
+      setLilyState("thinking");
+      el("narration-status").textContent = "Preparing Lily’s voice…";
       stopVoice = playVoice(teachingTarget, current.narration, voiceGrant, {
         start() {
-          el("voice-status").textContent = "";
+          setLilyState("explaining");
+          el("narration-status").textContent = "";
           startDrawing();
         },
         end() {
-          el("voice-status").textContent = "";
+          el("narration-status").textContent = "";
           startDrawing();
           spoken = true;
           advance();
         },
         unavailable() {
-          el("voice-status").textContent =
+          setLilyState("idle");
+          el("narration-status").textContent =
             "Audio unavailable. Read the caption or choose Next step.";
           startDrawing();
         },
@@ -516,8 +593,12 @@ function present(plan, voiceGrants, id) {
     }
     startDrawing();
     if (window.speechSynthesis) {
+      setLilyState("explaining");
       const speech = new SpeechSynthesisUtterance(current.narration);
       utterance = speech;
+      speech.onerror = () => {
+        if (utterance === speech) setLilyState("idle");
+      };
       speech.onend = () => {
         if (utterance === speech) {
           spoken = true;
@@ -525,32 +606,48 @@ function present(plan, voiceGrants, id) {
         }
       };
       window.speechSynthesis.speak(speech);
-    }
+    } else setLilyState("idle");
   }
   step();
 }
-el("ask").onclick = async () => {
+el("question-form").onsubmit = async (event) => {
+  event.preventDefault();
   if (el("ask").disabled) return;
+  const question = el("question").value.trim();
+  if (!currentLecture?.source || video.readyState < 2) {
+    message("Open a playable lecture to ask about it.");
+    return;
+  }
+  if (!teachingTarget) {
+    message("Sign in through Account to ask Lily.");
+    return;
+  }
+  if (!sharing) {
+    sharing = window.confirm(
+      "Share the current lecture frame, your question, the diagram and recent dialogue with OpenAI? When voice is available, Lily’s narration is also shared with ElevenLabs for playback.",
+    );
+    if (!sharing) return;
+  }
   video.pause();
   cancel();
   const id = turn;
   controller = new AbortController();
   el("quiz").replaceChildren();
-  el("resume").hidden = el("stop").hidden = false;
-  el("caption").textContent = "Preparing your explanation…";
+  message(question, true);
+  el("question").value = "";
+  enableAsk();
+  el("stop").hidden = false;
+  setLilyState("thinking");
   try {
     const still = document.createElement("canvas");
     const scale = Math.min(
       1,
       1280 / Math.max(video.videoWidth, video.videoHeight),
     );
-    ink.width = still.width = Math.max(1, Math.round(video.videoWidth * scale));
-    ink.height = still.height = Math.max(
-      1,
-      Math.round(video.videoHeight * scale),
-    );
+    still.width = Math.max(1, Math.round(video.videoWidth * scale));
+    still.height = Math.max(1, Math.round(video.videoHeight * scale));
     still.getContext("2d").drawImage(video, 0, 0, still.width, still.height);
-    const question = el("question").value.trim();
+    drawing.resize(still.width, still.height);
     const response = await fetch(teachingTarget.url, {
       method: "POST",
       headers: {
@@ -560,30 +657,24 @@ el("ask").onclick = async () => {
       credentials: "omit",
       signal: controller.signal,
       body: JSON.stringify({
-        authorized: el("grant").checked,
+        authorized: sharing,
         voice: "elevenlabs",
         question,
         frame: still.toDataURL("image/jpeg", 0.78).split(",")[1],
-        board,
+        board: drawing.scene(),
         history,
       }),
     });
     const result = await response.json();
     if (id !== turn) return;
-    if (!response.ok)
-      throw Error(
-        result.error || result.message || "Could not ask Lily. Try again.",
-      );
+    if (!response.ok) throw Error(result.error);
     remember("Student: " + question);
-    if (el("question").value.trim() === question) el("question").value = "";
-    enableAsk();
     present(result.plan, result.voiceGrants, id);
   } catch (error) {
-    if (id !== turn) return;
-    cancel();
-    el("caption").textContent =
-      error.message || "Could not explain this frame. Try again.";
+    if (id === turn) {
+      cancel();
+      message(error.message || "Couldn't answer. Please try again.");
+    }
   }
 };
-
 startStudio();

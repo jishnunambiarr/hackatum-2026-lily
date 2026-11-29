@@ -4,7 +4,11 @@ import { readFile } from "node:fs/promises";
 const files = new Map([
   ["/", ["index.html", "text/html"]],
   ["/lecture.js", ["lecture.js", "text/javascript"]],
+  ["/drawing.js", ["drawing.js", "text/javascript"]],
   ["/narration.js", ["narration.js", "text/javascript"]],
+  ["/voice-input.js", ["voice-input.js", "text/javascript"]],
+  ["/images/lily.png", ["images/lily.png", "image/png"]],
+  ["/catalog.json", ["catalog.json", "application/json"]],
   ["/lecture.css", ["lecture.css", "text/css"]],
   ["/auth.js", ["auth.js", "text/javascript"]],
   ["/professor.js", ["professor.js", "text/javascript"]],
@@ -12,6 +16,17 @@ const files = new Map([
   ["/studio-config.json", ["studio-config.json", "application/json"]],
   ["/vendor/supabase.js", ["vendor/supabase.js", "text/javascript"]],
 ]);
+for (const name of [
+  "ai",
+  "calculus",
+  "systems",
+  "learning",
+  "algebra",
+  "networks",
+  "library",
+]) {
+  files.set(`/images/${name}.svg`, [`images/${name}.svg`, "image/svg+xml"]);
+}
 const { headers } = JSON.parse(
   await readFile(new URL("../../vercel.json", import.meta.url), "utf8"),
 );

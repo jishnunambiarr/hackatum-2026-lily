@@ -62,11 +62,34 @@ async function openStudio(page, speak, mockAudio = true) {
         load() {}
       };
     });
+  await page.route("**/catalog.json", (route) =>
+    route.fulfill({
+      json: [
+        {
+          id: "voice-test",
+          title: "Narration sample",
+          course: "Test course",
+          semester: "Test semester",
+          poster: "/images/library.svg",
+          source: "/narration-sample.webm",
+          demo: false,
+        },
+      ],
+    }),
+  );
+  await page.route("**/narration-sample.webm", (route) =>
+    route.fulfill({ body: readFileSync(clip), contentType: "video/webm" }),
+  );
   await page.goto("/");
   await signIn(page, "learner@example.test");
   await expect(page.locator("#signed-in-role")).toHaveText("Student");
-  await page.locator("#file").setInputFiles(clip);
-  await page.locator("#grant").check();
+  await page.getByRole("link", { name: /Narration sample/ }).click();
+  await expect
+    .poll(() => page.locator("video").evaluate((video) => video.readyState))
+    .toBeGreaterThanOrEqual(2);
+  if (await page.locator("#lily-chat").isHidden())
+    await page.locator("#lily-launcher").click();
+  page.once("dialog", (dialog) => dialog.accept());
   await page.locator("#question").fill("Explain A.");
   await page.locator("#ask").click();
   return requests;
@@ -76,7 +99,9 @@ test("ElevenLabs audio gates drawing steps and Stop silences the active clip", a
   page,
 }) => {
   const requests = await openStudio(page, (route) => route.fulfill(audio));
-  await expect(page.locator("#caption")).toHaveText(plan.steps[0].narration);
+  await expect(page.locator(".chat-message.lily").last()).toHaveText(
+    plan.steps[0].narration,
+  );
   await expect
     .poll(() => page.evaluate(() => window.clips[0]?.playing))
     .toBe(true);
@@ -86,7 +111,9 @@ test("ElevenLabs audio gates drawing steps and Stop silences the active clip", a
   ]);
 
   await page.evaluate(() => window.clips[0].onended());
-  await expect(page.locator("#caption")).toHaveText(plan.steps[1].narration);
+  await expect(page.locator(".chat-message.lily").last()).toHaveText(
+    plan.steps[1].narration,
+  );
   await expect
     .poll(() => page.evaluate(() => window.clips[1]?.playing))
     .toBe(true);
@@ -97,7 +124,7 @@ test("ElevenLabs audio gates drawing steps and Stop silences the active clip", a
       window.clips.every((clip) => !clip.playing && clip.onended === null),
     ),
   ).toBe(true);
-  await expect(page.locator("#caption")).toContainText("Stopped");
+  await expect(page.locator("#stop")).toBeHidden();
 });
 
 test("a late voice response cannot resume a cancelled explanation", async ({
@@ -116,11 +143,11 @@ test("a late voice response cannot resume a cancelled explanation", async ({
     await route.fulfill(audio).catch(() => {}); // The browser can cancel the request first.
   });
   await held;
-  await expect(page.locator("#voice-status")).toContainText("Preparing");
+  await expect(page.locator("#narration-status")).toContainText("Preparing");
   await page.locator("#stop").click();
   release();
-  await expect(page.locator("#caption")).toContainText("Stopped");
-  await expect(page.locator("#voice-status")).toBeEmpty();
+  await expect(page.locator("#stop")).toBeHidden();
+  await expect(page.locator("#narration-status")).toBeEmpty();
   expect(await page.evaluate(() => window.clips.length)).toBe(0);
 });
 
@@ -130,12 +157,16 @@ test("a voice failure keeps the caption and manual advancement", async ({
   const requests = await openStudio(page, (route) =>
     route.fulfill({ status: 502, headers }),
   );
-  await expect(page.locator("#voice-status")).toContainText(
+  await expect(page.locator("#narration-status")).toContainText(
     "Audio unavailable",
   );
-  await expect(page.locator("#caption")).toHaveText(plan.steps[0].narration);
+  await expect(page.locator(".chat-message.lily").last()).toHaveText(
+    plan.steps[0].narration,
+  );
   await page.locator("#next").click();
-  await expect(page.locator("#caption")).toHaveText(plan.steps[1].narration);
+  await expect(page.locator(".chat-message.lily").last()).toHaveText(
+    plan.steps[1].narration,
+  );
   await expect.poll(() => requests.length).toBe(2);
 });
 
