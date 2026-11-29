@@ -6,9 +6,9 @@ import { once } from "node:events";
 import test from "node:test";
 import { createStudio } from "../worker/server.mjs";
 
-async function studio(t) {
+async function studio(t, options = {}) {
   const library = await mkdtemp(join(tmpdir(), "lily-http-"));
-  const server = createStudio({ library, env: {} });
+  const server = createStudio({ library, env: {}, ...options });
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
   t.after(async () => {
@@ -19,6 +19,139 @@ async function studio(t) {
   const headers = { origin: url, "x-lily-client": "lecture-web" };
   return { url, headers };
 }
+
+const plan = JSON.parse(
+  await readFile(new URL("./fixtures/teaching-plan-v1.json", import.meta.url)),
+);
+async function upload(url, headers) {
+  const response = await fetch(url + "/lectures", {
+    method: "POST",
+    headers: {
+      ...headers,
+      "content-type": "video/webm",
+      "x-lecture-name": "lesson.webm",
+    },
+    body: await readFile(new URL("./fixtures/lecture.webm", import.meta.url)),
+  });
+  return (await response.json()).id;
+}
+function fakeStore(rows = []) {
+  const recorded = [];
+  return {
+    recorded,
+    async record(event) {
+      recorded.push(event);
+    },
+    async questions(lectureId) {
+      return rows.filter((row) => row.lecture_id === lectureId);
+    },
+  };
+}
+const learner = "00000000-0000-4000-8000-000000000001";
+
+test("an opted-in question about a library lecture is recorded after the reply, without question text", async (t) => {
+  const store = fakeStore();
+  const { url, headers } = await studio(t, {
+    env: { OPENAI_API_KEY: "test" },
+    insights: store,
+    provider: async () =>
+      Response.json({
+        choices: [
+          {
+            message: {
+              content: JSON.stringify({
+                ...plan,
+                topic: "Path costs",
+                question_tag: "Why one path costs less",
+              }),
+            },
+          },
+        ],
+      }),
+  });
+  const lectureId = await upload(url, headers);
+  const ask = (extra) =>
+    fetch(url + "/teach", {
+      method: "POST",
+      headers: { ...headers, "content-type": "application/json" },
+      body: JSON.stringify({
+        authorized: true,
+        question: "Why is B cheaper?",
+        frame: "/9j/AAAA",
+        board: { nodes: [], arrows: [] },
+        history: [],
+        ...extra,
+      }),
+    });
+  const shared = { insights: true, lectureId, sessionId: learner, atSec: 3.21 };
+  // Not opted in, and a lecture id that is not in the library.
+  for (const extra of [
+    {},
+    { ...shared, insights: false },
+    { ...shared, lectureId: "22222222-2222-4222-8222-222222222222" },
+  ]) {
+    const reply = await ask(extra);
+    assert.equal(reply.status, 200);
+    const body = await reply.json();
+    assert.equal("topic" in body || "questionTag" in body, false);
+  }
+  assert.equal((await ask(shared)).status, 200);
+  for (let i = 0; i < 50 && !store.recorded.length; i++)
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.deepEqual(store.recorded, [
+    {
+      lecture_id: lectureId,
+      session_id: learner,
+      at_sec: 3.2,
+      topic: "Path costs",
+      question_tag: "Why one path costs less",
+      follow_up: false,
+    },
+  ]);
+});
+
+test("the insights endpoint aggregates a library lecture and explains missing setup", async (t) => {
+  const unconfigured = await studio(t);
+  const id = await upload(unconfigured.url, unconfigured.headers);
+  const missing = await fetch(`${unconfigured.url}/lectures/${id}/insights`);
+  assert.equal(missing.status, 503);
+  assert.match((await missing.json()).error, /SUPABASE_URL/);
+
+  const rows = [];
+  const configured = await studio(t, {
+    insights: fakeStore(rows),
+    env: { LILY_INSIGHTS_MIN_LEARNERS: "2" },
+  });
+  const lectureId = await upload(configured.url, configured.headers);
+  for (const n of [1, 2])
+    rows.push({
+      lecture_id: lectureId,
+      session_id: `00000000-0000-4000-8000-00000000000${n}`,
+      at_sec: 4,
+      topic: "Path costs",
+      follow_up: false,
+    });
+  const response = await fetch(
+    `${configured.url}/lectures/${lectureId}/insights`,
+  );
+  assert.equal(response.status, 200);
+  const summary = await response.json();
+  assert.equal(summary.lecture.title, "lesson.webm");
+  assert.equal(summary.minLearners, 2);
+  assert.deepEqual(
+    summary.topics.map((topic) => topic.topic),
+    ["Path costs"],
+  );
+  assert.equal(
+    (
+      await fetch(
+        `${configured.url}/lectures/33333333-3333-4333-8333-333333333333/insights`,
+      )
+    ).status,
+    404,
+  );
+  assert.equal((await fetch(configured.url + "/insights")).status, 200);
+});
 
 test("an instructor upload is listed and seekable, including suffix and invalid ranges", async (t) => {
   const { url, headers } = await studio(t);

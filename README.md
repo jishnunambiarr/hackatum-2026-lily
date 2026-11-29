@@ -19,7 +19,13 @@ Open [the local studio](http://127.0.0.1:8787/). You can upload and play lecture
 
 The demo binds to loopback. Uploaded lectures persist in the ignored `.lily-library/` directory on that computer. All local studio users share that library. A hosted university deployment would need instructor authentication, access-controlled media storage and a retention policy. Keep real course media and API keys out of Git. Each teammate can use their own key. For an authorized group credential, use the team's password manager.
 
-The server sends OpenAI a single JPEG of the video, the question, the current diagram and up to six dialogue entries when the learner asks. The tutor keeps conversation state in page memory. The library stores uploaded videos independently of the tutor. No desktop recording permission is needed.
+The server sends OpenAI a single JPEG of the video, the question, the current diagram and up to six dialogue entries when the learner asks. The tutor keeps conversation state in page memory. Only learners who opt in to question insights have an anonymous summary of each question stored (see below). The library stores uploaded videos independently of the tutor. No desktop recording permission is needed.
+
+## Question insights
+
+Instructors can see which concepts learners asked Lily to explain in a library lecture, and when. Open a library lecture and follow **Question insights**. Learners opt in per lecture with a second checkbox. Lily then stores the concept label, a short neutral tag of what was asked (for example "Why relaxation can lower a distance"), video time, follow-up flag and a random session id in Supabase, without names, question text or frames. Concepts and moments with fewer than three learners are hidden.
+
+To enable it, apply [the migration](supabase/migrations/20261129120000_lecture_questions.sql) to your Supabase project, then set `SUPABASE_SECRET_KEY` (the secret or service role key, never the publishable key) in `.env` for the dashboard. `SUPABASE_URL` defaults to `NEXT_PUBLIC_SUPABASE_URL`. The `teach` Edge Function records questions with its built-in service role key. Without them the studio works as before and the dashboard explains the setup. See the [spec](docs/specs/question-insights.md).
 
 ## Supabase sign-in and tutoring
 

@@ -31,6 +31,16 @@ export async function listLectures(root) {
   return lectures.sort((a, b) => b.created.localeCompare(a.created));
 }
 
+export async function lectureInfo(root, id) {
+  if (!lectureId.test(id)) return null;
+  try {
+    return JSON.parse(await readFile(join(root, id, "info.json"), "utf8"));
+  } catch (error) {
+    if (error.code === "ENOENT") return null;
+    throw error;
+  }
+}
+
 export async function uploadLecture(req, root) {
   const type = req.headers["content-type"];
   if (!formats.includes(type))

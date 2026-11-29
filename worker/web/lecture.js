@@ -7,6 +7,8 @@ let url,
   controller,
   utterance,
   animation,
+  lectureId = null,
+  sessionId = null,
   turn = 0;
 let board = { nodes: [], arrows: [] },
   history = [];
@@ -80,9 +82,16 @@ function reset() {
   el("quiz").replaceChildren();
   el("resume").hidden = true;
 }
-function openLecture(source, title) {
+function openLecture(source, title, id = null) {
   reset();
   el("grant").checked = false;
+  // Insights exist only for library lectures. Each opening gets a fresh anonymous session.
+  lectureId = id;
+  sessionId = id ? crypto.randomUUID() : null;
+  el("share").checked = false;
+  el("share-row").hidden = !id;
+  el("insights-link").hidden = !id;
+  if (id) el("insights-link").href = "/insights#" + id;
   el("question").value = "";
   el("ask").disabled = true;
   if (url) URL.revokeObjectURL(url);
@@ -119,7 +128,11 @@ async function loadLibrary() {
 }
 library.onchange = () => {
   if (library.value)
-    openLecture("/lectures/" + library.value, library.selectedOptions[0].text);
+    openLecture(
+      "/lectures/" + library.value,
+      library.selectedOptions[0].text,
+      library.value,
+    );
 };
 el("upload").onchange = async (event) => {
   const input = event.target;
@@ -405,6 +418,9 @@ el("ask").onclick = async () => {
         frame: still.toDataURL("image/jpeg", 0.78).split(",")[1],
         board,
         history,
+        ...(lectureId && el("share").checked
+          ? { insights: true, lectureId, sessionId, atSec: video.currentTime }
+          : {}),
       }),
     });
     const result = await response.json();

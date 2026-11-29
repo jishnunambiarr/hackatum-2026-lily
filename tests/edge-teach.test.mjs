@@ -106,3 +106,58 @@ test("with a valid session, malformed, oversized and declined requests never cal
   ])
     assert.equal((await handler(post(body))).status, status);
 });
+
+test("an opted-in question is recorded by the function without question text", async () => {
+  const lectureId = "11111111-1111-4111-8111-111111111111";
+  const sessionId = "00000000-0000-4000-8000-000000000001";
+  const inserts = [];
+  const pending = [];
+  const handler = createTeachHandler(
+    { ...env, SUPABASE_SERVICE_ROLE_KEY: "eyJservice" },
+    async (url, options) => {
+      const path = new URL(url).pathname;
+      if (path === "/auth/v1/user") return Response.json({ id: "user-1" });
+      if (path === "/rest/v1/lecture_questions") {
+        inserts.push({ options, body: JSON.parse(options.body) });
+        return new Response(null, { status: 201 });
+      }
+      return Response.json({
+        choices: [
+          {
+            message: {
+              content: JSON.stringify({
+                ...plan,
+                topic: "Order",
+                question_tag: "Why A comes first",
+              }),
+            },
+          },
+        ],
+      });
+    },
+    (work) => pending.push(work),
+  );
+  const res = await handler(
+    post(
+      JSON.stringify({
+        ...input,
+        insights: true,
+        lectureId,
+        sessionId,
+        atSec: 7,
+      }),
+    ),
+  );
+  assert.equal(res.status, 200);
+  assert.equal("topic" in (await res.json()), false);
+  await Promise.all(pending);
+  assert.equal(inserts[0].options.headers.authorization, "Bearer eyJservice");
+  assert.deepEqual(inserts[0].body, {
+    lecture_id: lectureId,
+    session_id: sessionId,
+    at_sec: 7,
+    topic: "Order",
+    question_tag: "Why A comes first",
+    follow_up: false,
+  });
+});

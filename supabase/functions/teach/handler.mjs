@@ -1,9 +1,15 @@
 import { teach } from "../_shared/teach.mjs";
+import { insightEvent, supabaseInsights } from "../_shared/insights.mjs";
 
 const maxBodyBytes = 2_500_000;
 const bearerJwt = /^Bearer ey[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/i;
 
-export function createTeachHandler(env, fetchUpstream = fetch) {
+// waitUntil keeps background work (recording an insight) alive after the reply is sent.
+export function createTeachHandler(
+  env,
+  fetchUpstream = fetch,
+  waitUntil = () => {},
+) {
   return async (request) => {
     // Cross-origin browser calls send a bearer token with credentials omitted.
     const headers = {
@@ -69,8 +75,23 @@ export function createTeachHandler(env, fetchUpstream = fetch) {
       fetchUpstream,
       AbortSignal.any([request.signal, AbortSignal.timeout(55000)]),
     );
-    for (const [name, value] of Object.entries(headers))
-      result.headers.set(name, value);
-    return result;
+    // The topic and question tag stay in the function; the browser contract is unchanged.
+    const { topic, questionTag, ...reply } = await result.json();
+    const event =
+      result.status === 200 ? insightEvent(input, topic, questionTag) : null;
+    // SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are injected into Edge Functions.
+    const store = event && supabaseInsights(env, fetchUpstream);
+    if (store)
+      waitUntil(
+        store
+          .record(event, AbortSignal.timeout(10000))
+          .catch((failure) =>
+            console.warn(
+              "Could not record a question insight:",
+              failure.message,
+            ),
+          ),
+      );
+    return Response.json(reply, { status: result.status, headers });
   };
 }

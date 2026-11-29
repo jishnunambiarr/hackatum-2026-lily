@@ -164,3 +164,122 @@ test("Stop cancels narration and a follow-up keeps only the presented steps", as
     "Lily: Start at A.",
   ]);
 });
+
+test("sharing with the instructor is opt-in and only offered for library lectures", async ({
+  page,
+}) => {
+  const submissions = [];
+  await page.route("**/teach", (route) => {
+    submissions.push(route.request().postDataJSON());
+    return route.fulfill(response);
+  });
+  await selectClip(page);
+  await expect(page.locator("#share")).toBeHidden();
+  await expect(page.locator("#insights-link")).toBeHidden();
+
+  await page.getByText("Instructor upload").click();
+  await page.locator("#upload").setInputFiles(clip);
+  await expect(page.getByText("Lecture added to the library.")).toBeVisible();
+  const lectureId = await page
+    .locator("#library option")
+    .filter({ hasText: "lecture.webm" })
+    .first()
+    .getAttribute("value");
+  await page.locator("#library").selectOption(lectureId);
+  await expect
+    .poll(() => page.locator("video").evaluate((v) => v.readyState))
+    .toBeGreaterThanOrEqual(2);
+  await expect(page.locator("#insights-link")).toHaveAttribute(
+    "href",
+    "/insights#" + lectureId,
+  );
+  await page.locator("#grant").check();
+  await expect(page.locator("#share")).not.toBeChecked();
+  await page.locator("#question").fill("What does the box mean?");
+  await page.locator("#ask").click();
+  await expect.poll(() => submissions.length).toBe(1);
+  expect(submissions[0].insights).toBeUndefined();
+  expect(submissions[0].lectureId).toBeUndefined();
+
+  await page.locator("#share").check();
+  await page.locator("#question").fill("And the arrow?");
+  await page.locator("#ask").click();
+  await expect.poll(() => submissions.length).toBe(2);
+  expect(submissions[1]).toMatchObject({ insights: true, lectureId });
+  expect(submissions[1].sessionId).toMatch(/^[0-9a-f-]{36}$/);
+  expect(Number.isFinite(submissions[1].atSec)).toBe(true);
+});
+
+test("the instructor dashboard ranks concepts and hides small groups", async ({
+  page,
+}) => {
+  const id = "11111111-1111-4111-8111-111111111111";
+  await page.route("**/lectures", (route) =>
+    route.fulfill({ json: [{ id, title: "Week 3 – Graphs" }] }),
+  );
+  await page.route(`**/lectures/${id}/insights`, (route) =>
+    route.fulfill({
+      json: {
+        lecture: { id, title: "Week 3 – Graphs" },
+        minLearners: 3,
+        withheld: false,
+        questions: 9,
+        learners: 5,
+        topics: [
+          {
+            topic: "Dijkstra relaxation",
+            learners: 4,
+            questions: 6,
+            followUps: 2,
+            typicalSec: 754,
+            tags: [
+              { tag: "Why relaxation can lower a distance", count: 3 },
+              { tag: "Example of a relaxation step", count: 1 },
+            ],
+          },
+          {
+            topic: null,
+            learners: 3,
+            questions: 3,
+            followUps: 0,
+            typicalSec: 80,
+          },
+        ],
+        hiddenTopics: 1,
+        timeline: {
+          bucketSec: 60,
+          buckets: [
+            { startSec: 0, questions: 3, learners: 3 },
+            { startSec: 60, questions: null, learners: null, withheld: true },
+            { startSec: 120, questions: 6, learners: 4 },
+          ],
+        },
+      },
+    }),
+  );
+  await page.goto("/insights#" + id);
+  await expect(
+    page.getByRole("heading", { name: "Week 3 – Graphs" }),
+  ).toBeVisible();
+  await expect(page.locator("#topics > li")).toHaveText([
+    /Dijkstra relaxation.*4 learners · 6 questions · 2 follow-ups · mostly around 12:34/,
+    /Untagged.*3 learners/,
+  ]);
+  await expect(
+    page.locator("#topics > li").first().locator(".tags li"),
+  ).toHaveText([
+    "Why relaxation can lower a distance ×3",
+    "Example of a relaxation step",
+  ]);
+  await expect(page.locator("#hidden-topics")).toContainText(
+    "1 further concept",
+  );
+  await expect(page.locator("#timeline .column")).toHaveCount(3);
+  await expect(page.locator("#timeline")).toHaveAccessibleName(
+    /Busiest moments: 2:00/,
+  );
+  await page.getByText("Show as table").click();
+  await expect(page.locator("#timeline-table tr").nth(1)).toContainText(
+    "hidden",
+  );
+});

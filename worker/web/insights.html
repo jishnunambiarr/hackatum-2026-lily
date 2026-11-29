@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Lily · Question insights</title>
+    <link rel="stylesheet" href="/lecture.css" />
+    <script src="/insights.js" defer></script>
+  </head>
+  <body>
+    <main>
+      <header>
+        <strong>Lily</strong>
+        <a href="/">Back to the studio</a>
+      </header>
+      <nav aria-label="Lecture">
+        <label for="lecture">Lecture</label>
+        <select id="lecture">
+          <option value="">Choose a lecture</option>
+        </select>
+        <button id="refresh" type="button">Refresh</button>
+      </nav>
+      <h1 id="title">Question insights</h1>
+      <p id="status" role="status">
+        Choose a library lecture to see what learners asked Lily to explain.
+      </p>
+      <p id="totals" hidden></p>
+      <section id="topics-section" aria-labelledby="topics-heading" hidden>
+        <h2 id="topics-heading">Most asked to explain</h2>
+        <p class="note">
+          Ranked by the number of learners who asked. A follow-up is a further
+          question about the same paused frame. Tags summarize what learners
+          wanted to know, not their own wording.
+        </p>
+        <ol id="topics"></ol>
+        <p id="hidden-topics" class="note" hidden></p>
+      </section>
+      <section id="timeline-section" aria-labelledby="timeline-heading" hidden>
+        <h2 id="timeline-heading">When questions came up</h2>
+        <p id="timeline-note" class="note"></p>
+        <div id="timeline" role="img"></div>
+        <div class="axis">
+          <span id="axis-start"></span><span id="axis-end"></span>
+        </div>
+        <details>
+          <summary>Show as table</summary>
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Video time</th>
+                <th scope="col">Questions</th>
+                <th scope="col">Learners</th>
+              </tr>
+            </thead>
+            <tbody id="timeline-table"></tbody>
+          </table>
+        </details>
+      </section>
+    </main>
+  </body>
+</html>

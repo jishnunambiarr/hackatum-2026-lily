@@ -30,12 +30,35 @@ test("model request carries the confirmed frame and returns the validated board 
         `data:image/jpeg;base64,${input.frame}`,
       );
       return Response.json({
-        choices: [{ message: { content: JSON.stringify(plan) } }],
+        choices: [
+          {
+            message: {
+              content: JSON.stringify({
+                ...plan,
+                topic: " Cheapest  path ",
+                question_tag: " Why  B   is cheaper ",
+              }),
+            },
+          },
+        ],
       });
     },
   );
   assert.equal(result.status, 200);
-  assert.deepEqual(await result.json(), { model: "test-model", plan });
+  assert.deepEqual(await result.json(), {
+    model: "test-model",
+    plan,
+    topic: "Cheapest path",
+    questionTag: "Why B is cheaper",
+  });
+});
+test("a missing topic falls back to the first concept and never rejects the lesson", async () => {
+  const result = await teach(input, { OPENAI_API_KEY: "test" }, async () =>
+    Response.json({
+      choices: [{ message: { content: JSON.stringify(plan) } }],
+    }),
+  );
+  assert.equal((await result.json()).topic, "A");
 });
 test("a configured provider receives zero calls when consent is missing or the frame is invalid", async () => {
   let calls = 0;

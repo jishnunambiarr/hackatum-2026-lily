@@ -54,6 +54,7 @@
               accept="video/mp4,video/webm"
           /></label>
         </details>
+        <a id="insights-link" href="/insights" hidden>Question insights</a>
         <span id="library-status" role="status"></span>
       </nav>
       <h1 id="title">Lecture studio</h1>
@@ -81,6 +82,11 @@
         <label class="grant"
           ><input type="checkbox" id="grant" /> When I ask, share the current
           frame, question, diagram and recent dialogue with OpenAI.</label
+        >
+        <label class="grant" id="share-row" hidden
+          ><input type="checkbox" id="share" /> Also tell this lecture's
+          instructor which concept I asked about and when in the video. Lily
+          stores only that, without my name, question text or the frame.</label
         >
         <p id="caption" role="status"></p>
         <div class="actions">

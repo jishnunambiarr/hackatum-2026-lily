@@ -5,7 +5,13 @@ import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { teach } from "../supabase/functions/_shared/teach.mjs";
 import {
+  insightEvent,
+  summarize,
+  supabaseInsights,
+} from "../supabase/functions/_shared/insights.mjs";
+import {
   lectureId,
+  lectureInfo,
   listLectures,
   streamLecture,
   uploadLecture,
@@ -16,15 +22,23 @@ const pages = new Map([
   ["/lecture.js", ["lecture.js", "text/javascript"]],
   ["/lecture.css", ["lecture.css", "text/css"]],
   ["/auth.js", ["auth.js", "text/javascript"]],
+  ["/insights", ["insights.html", "text/html"]],
+  ["/insights.js", ["insights.js", "text/javascript"]],
 ]);
+const insightsRoute = /^\/lectures\/([a-f0-9-]{36})\/insights$/;
 
 export function createStudio({
   library = resolve(".lily-library"),
   env = process.env,
   provider = fetch,
+  insights = supabaseInsights(env),
 } = {}) {
   const authConfig = readSupabaseConfig(env);
   const connect = authConfig ? " " + authConfig.url : "";
+  const minLearners = Math.max(
+    1,
+    Math.floor(Number(env.LILY_INSIGHTS_MIN_LEARNERS)) || 3,
+  );
   const server = http.createServer(async (request, response) => {
     function json(status, body) {
       response.writeHead(status, { "content-type": "application/json" });
@@ -69,6 +83,32 @@ export function createStudio({
       }
       if (request.method === "GET" && request.url === "/lectures")
         return json(200, await listLectures(library));
+      const insightsMatch = insightsRoute.exec(request.url);
+      if (request.method === "GET" && insightsMatch) {
+        const lecture = await lectureInfo(library, insightsMatch[1]);
+        if (!lecture) return json(404, { error: "Unknown lecture." });
+        if (!insights)
+          return json(503, {
+            error:
+              "Set SUPABASE_URL and SUPABASE_SECRET_KEY in .env and restart the studio.",
+          });
+        let rows;
+        try {
+          rows = await insights.questions(
+            lecture.id,
+            AbortSignal.timeout(15000),
+          );
+        } catch (error) {
+          console.warn("Could not load question insights:", error.message);
+          return json(502, {
+            error: "Could not load question insights from Supabase. Retry.",
+          });
+        }
+        return json(200, {
+          lecture: { id: lecture.id, title: lecture.title },
+          ...summarize(rows, minLearners),
+        });
+      }
       const id = request.url.slice("/lectures/".length);
       if (
         ["GET", "HEAD"].includes(request.method) &&
@@ -117,7 +157,21 @@ export function createStudio({
         provider,
         AbortSignal.any([abort.signal, AbortSignal.timeout(55000)]),
       );
-      if (!response.destroyed) json(result.status, await result.json());
+      // The topic and question tag stay on the server; the browser contract is unchanged.
+      const { topic, questionTag, ...reply } = await result.json();
+      if (!response.destroyed) json(result.status, reply);
+      // Record after replying so storage never delays or breaks an explanation.
+      const event =
+        result.status === 200 && insights
+          ? insightEvent(input, topic, questionTag)
+          : null;
+      if (event && (await lectureInfo(library, event.lecture_id))) {
+        await insights
+          .record(event, AbortSignal.timeout(10000))
+          .catch((error) =>
+            console.warn("Could not record a question insight:", error.message),
+          );
+      }
     } catch {
       if (!response.destroyed && !response.headersSent)
         json(500, { error: "Could not read or save the lecture. Retry." });
