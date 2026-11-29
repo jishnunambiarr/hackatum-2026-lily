@@ -26,9 +26,13 @@ import { Professor, Admin } from "./Management.jsx";
 import { Insights } from "./Insights.jsx";
 import { Chat } from "./Chat.jsx";
 import { SampleSlide } from "./SampleSlide.jsx";
+import { Landing, Login, NotFound } from "./PublicPages.jsx";
+// Anything else is a mistyped address.
+const knownRoute =
+  /^(welcome|login|library|courses|course|professor|admin|sample-slide|(course|assignment|lecture|teach|insights)\/.*)$/;
 const locationRoute = () => {
   const hash = location.hash.replace(/^#\/?/, "");
-  if (!hash) return "courses";
+  if (!hash) return "welcome";
   return hash === "studio" || hash === "main-content" ? "library" : hash;
 };
 export function App() {
@@ -68,6 +72,17 @@ export function App() {
         : name === "admin"
           ? can.admin(account)
           : true;
+    // Signed-in people skip the landing and sign-in pages.
+    const entry = route === "welcome" || route === "login";
+    if (entry && account.phase === "onboarding") {
+      location.hash = "#/login";
+      return;
+    }
+    if (entry && account.phase === "ready" && account.user) {
+      location.hash = "#/" + (returnTo.current ?? "courses");
+      returnTo.current = null;
+      return;
+    }
     if (
       returnTo.current &&
       account.phase === "ready" &&
@@ -176,19 +191,31 @@ export function App() {
   );
   const sampleLecture =
     aiLecture ?? items.find((item) => item.remote || item.source);
+  const publicPage = !knownRoute.test(route)
+    ? "missing"
+    : route === "welcome" || route === "login"
+      ? route
+      : null;
   useEffect(() => {
-    document.title = lecture
-      ? lecture.title + " · Lily"
-      : (page === "coursework"
-          ? "Courses"
-          : page === "sample-slide"
-            ? "Sample slide"
-            : page === "library"
-              ? "Lecture library"
-              : page === "admin"
-                ? "Settings"
-                : "Uploads") + " · Lily";
-  }, [lecture, page]);
+    const name = {
+      welcome: "A tutor for recorded lectures",
+      login: "Sign in",
+      missing: "Page not found",
+      coursework: "Courses",
+      "sample-slide": "Sample slide",
+      library: "Lecture library",
+      insights: "Insights",
+      professor: "Uploads",
+      admin: "Users",
+    }[publicPage ?? page];
+    document.title = (name ?? lecture.title) + " · Lily";
+  }, [lecture, page, publicPage]);
+  if (publicPage === "missing") return <NotFound />;
+  if (publicPage) {
+    // Wait for the session so signed-in people don't see these pages flash by.
+    if (account.phase === "loading") return null;
+    return publicPage === "login" ? <Login /> : <Landing />;
+  }
   return (
     <>
       <a className="skip-link" href="#main-content">

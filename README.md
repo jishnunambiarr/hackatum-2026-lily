@@ -12,7 +12,7 @@ Use Node.js 22.12 or newer and run `npm ci`. Copy [.env.example](.env.example) t
 npm start
 ```
 
-Open [the local studio](http://127.0.0.1:8787/). You can browse the demo catalog and play already-published local lectures before configuring a key. Only asking Lily calls the provider. The studio uses the local gateway by default.
+Open [the local studio](http://127.0.0.1:8787/). It starts on the landing page, with **Get started** and **Browse courses**; signed-in users go straight to their courses. You can browse the demo catalog and play already-published local lectures before configuring a key. Only asking Lily calls the provider. The studio uses the local gateway by default.
 
 1. Browse **Recent lectures**, filter by semester or course, or search. Open a published recording to play it. Cards marked **Demo** show sample course entries and signal when a recording is unavailable.
 2. Open Lily’s chat, type or dictate a question, then send it. Lily pauses playback at the frame she uses to answer.
