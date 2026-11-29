@@ -1,4 +1,5 @@
 import { connectAuth } from "./auth.js";
+import { playVoice } from "./narration.js";
 import { mountRoleViews } from "./professor.js";
 const el = (id) => document.getElementById(id);
 const video = el("video");
@@ -11,6 +12,7 @@ let url,
   opens = 0,
   controller,
   utterance,
+  stopVoice,
   animation,
   turn = 0;
 let board = { nodes: [], arrows: [] },
@@ -85,11 +87,17 @@ function enableAsk() {
     video.readyState < 2 ||
     !el("question").value.trim();
 }
+function stopNarration() {
+  utterance = null;
+  window.speechSynthesis?.cancel();
+  stopVoice?.();
+  stopVoice = null;
+  el("voice-status").textContent = "";
+}
 function cancel() {
   turn++;
   controller?.abort();
-  window.speechSynthesis?.cancel();
-  utterance = null;
+  stopNarration();
   cancelAnimationFrame(animation);
   if (board.nodes.length) renderBoard();
   ctx.clearRect(0, 0, ink.width, ink.height);
@@ -433,7 +441,7 @@ function remember(text) {
   history.push(text.slice(0, 900));
   history = history.slice(-6);
 }
-function present(plan, id) {
+function present(plan, voiceGrants, id) {
   let index = 0;
   function step() {
     if (id !== turn) return;
@@ -443,6 +451,7 @@ function present(plan, id) {
       showCheck(plan.check);
       return;
     }
+    const voiceGrant = voiceGrants?.[index];
     const current = plan.steps[index++];
     ctx.clearRect(0, 0, ink.width, ink.height);
     drawBoard(current.commands);
@@ -451,13 +460,16 @@ function present(plan, id) {
     remember("Lily: " + current.narration);
     let spoken = false,
       drawn = !current.mark && !current.commands.length,
-      advanced = false;
+      advanced = false,
+      drawingStarted = false;
     function advance() {
       if (id !== turn || advanced || !spoken || !drawn) return;
       advanced = true;
       step();
     }
-    if (!drawn) {
+    function startDrawing() {
+      if (id !== turn || drawn || drawingStarted) return;
+      drawingStarted = true;
       const start = performance.now();
       function frame(now) {
         if (id !== turn || advanced) return;
@@ -476,10 +488,33 @@ function present(plan, id) {
     }
     el("next").hidden = false;
     el("next").onclick = () => {
-      window.speechSynthesis?.cancel();
+      stopNarration();
+      startDrawing();
       spoken = true;
       advance();
     };
+    if (voiceGrant && teachingTarget) {
+      el("voice-status").textContent = "Preparing Lily’s voice…";
+      stopVoice = playVoice(teachingTarget, current.narration, voiceGrant, {
+        start() {
+          el("voice-status").textContent = "";
+          startDrawing();
+        },
+        end() {
+          el("voice-status").textContent = "";
+          startDrawing();
+          spoken = true;
+          advance();
+        },
+        unavailable() {
+          el("voice-status").textContent =
+            "Audio unavailable. Read the caption or choose Next step.";
+          startDrawing();
+        },
+      });
+      return;
+    }
+    startDrawing();
     if (window.speechSynthesis) {
       const speech = new SpeechSynthesisUtterance(current.narration);
       utterance = speech;
@@ -526,6 +561,7 @@ el("ask").onclick = async () => {
       signal: controller.signal,
       body: JSON.stringify({
         authorized: el("grant").checked,
+        voice: "elevenlabs",
         question,
         frame: still.toDataURL("image/jpeg", 0.78).split(",")[1],
         board,
@@ -541,7 +577,7 @@ el("ask").onclick = async () => {
     remember("Student: " + question);
     if (el("question").value.trim() === question) el("question").value = "";
     enableAsk();
-    present(result.plan, id);
+    present(result.plan, result.voiceGrants, id);
   } catch (error) {
     if (id !== turn) return;
     cancel();

@@ -1,9 +1,11 @@
 import { teach } from "../_shared/teach.mjs";
+import { createNarration } from "./narration.mjs";
 
 const maxBodyBytes = 2_500_000;
 const bearerJwt = /^Bearer ey[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/i;
 
 export function createTeachHandler(env, fetchUpstream = fetch) {
+  const narration = createNarration(env, fetchUpstream);
   return async (request) => {
     // Cross-origin browser calls send a bearer token with credentials omitted.
     const headers = {
@@ -23,6 +25,7 @@ export function createTeachHandler(env, fetchUpstream = fetch) {
     if (!bearerJwt.test(authorization) || !apikey)
       return error(401, "Sign in to ask Lily.");
     if (!env.SUPABASE_URL) return error(503, "Supabase Auth is unavailable.");
+    let user;
     try {
       const result = await fetchUpstream(
         new URL("/auth/v1/user", env.SUPABASE_URL),
@@ -35,7 +38,7 @@ export function createTeachHandler(env, fetchUpstream = fetch) {
         return error(503, "Supabase Auth is unavailable.");
       if (!result.ok)
         return error(401, "Your session expired. Sign in and try again.");
-      const user = await result.json();
+      user = await result.json();
       if (!user.id || user.is_anonymous === true)
         return error(401, "Sign in to ask Lily.");
     } catch {
@@ -63,12 +66,27 @@ export function createTeachHandler(env, fetchUpstream = fetch) {
     } catch {
       return error(400, "Invalid request.");
     }
-    const result = await teach(
-      input,
-      env,
-      fetchUpstream,
-      AbortSignal.any([request.signal, AbortSignal.timeout(55000)]),
-    );
+    let result;
+    if (input?.type === "narrate") {
+      if (!narration) return error(503, "Lily’s voice is unavailable.");
+      result = await narration.speak(input, user.id, request.signal);
+    } else {
+      result = await teach(
+        input,
+        env,
+        fetchUpstream,
+        AbortSignal.any([request.signal, AbortSignal.timeout(55000)]),
+      );
+      if (narration && result.ok && input.voice === "elevenlabs") {
+        const payload = await result.json();
+        // Sign only validated narration. The model never supplies the authorization.
+        payload.voiceGrants = await narration.authorizeSteps(
+          payload.plan.steps,
+          user.id,
+        );
+        result = Response.json(payload);
+      }
+    }
     for (const [name, value] of Object.entries(headers))
       result.headers.set(name, value);
     return result;

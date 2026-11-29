@@ -291,3 +291,7 @@ td {
     margin: 0;
   }
 }
+
+#voice-status:empty {
+  display: none;
+}
