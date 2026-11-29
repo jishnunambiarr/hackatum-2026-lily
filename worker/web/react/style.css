@@ -865,6 +865,46 @@ progress {
 .voice-copy small {
   color: #d0c5df;
 }
+.voice-copy #voice-slide-sharing {
+  margin-block: 6px;
+  font-size: 0.82rem;
+  color: #d0c5df;
+}
+.professor-sample h3 {
+  margin: 12px 0 4px;
+}
+.professor-demo-recording {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-block: 12px;
+  padding: 16px;
+}
+.professor-demo-recording h3 {
+  margin: 4px 0 0;
+}
+.professor-sample dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(125px, 1fr));
+  gap: 12px;
+  margin-block: 20px;
+}
+.professor-sample dl div {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.professor-sample dt {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+.professor-sample dd {
+  margin: 2px 0 0;
+  font-size: 1.5rem;
+  font-weight: 650;
+}
 .recording-orb {
   display: grid;
   place-items: center;

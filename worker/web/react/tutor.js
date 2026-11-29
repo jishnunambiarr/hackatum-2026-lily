@@ -144,7 +144,8 @@ export function createTutor(getTarget, ui) {
 
   async function ask(question, whiteboard = false) {
     const video = stage?.video,
-      teachingTarget = getTarget();
+      teachingTarget = getTarget(),
+      sampleSlide = stage?.kind === "slide";
     if (
       stage?.snapshot
         ? !stage.ready()
@@ -157,7 +158,7 @@ export function createTutor(getTarget, ui) {
       ui.message("Sign in through Account to ask Lily.");
       return;
     }
-    if (!sharing) {
+    if (!sharing && !sampleSlide) {
       sharing = window.confirm(
         "Share the current lecture frame or worksheet with your marks, the lecture transcript and slide text up to this moment, your question, the diagram and recent dialogue with OpenAI? When voice is available, Lily’s narration is also shared with ElevenLabs for playback.",
       );
@@ -197,22 +198,23 @@ export function createTutor(getTarget, ui) {
         credentials: "omit",
         signal: controller.signal,
         body: JSON.stringify({
-          authorized: sharing,
-          context: stage.snapshot
-            ? {
-                id: stage.id,
-                kind: stage.kind,
-                course: stage.courseTitle,
-                example: stage.example,
-                lectures: stage.lectures,
-              }
-            : stage.lectureId
+          authorized: sharing || sampleSlide,
+          context:
+            stage.snapshot && !sampleSlide
               ? {
-                  kind: "lecture",
-                  id: stage.lectureId,
-                  atSec: Math.round(video.currentTime * 10) / 10,
+                  id: stage.id,
+                  kind: stage.kind,
+                  course: stage.courseTitle,
+                  example: stage.example,
+                  lectures: stage.lectures,
                 }
-              : undefined,
+              : stage.lectureId
+                ? {
+                    kind: "lecture",
+                    id: stage.lectureId,
+                    atSec: Math.round(video.currentTime * 10) / 10,
+                  }
+                : undefined,
           whiteboard,
           voice: "elevenlabs",
           question,
