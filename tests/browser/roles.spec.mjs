@@ -42,14 +42,14 @@ test("a new user onboards as a student and gets no professor tools", async ({
   await expect(page.locator("#signed-in-role")).toHaveText("Student");
   expect(fake.users[0].role).toBe("student");
   await expect(
-    page.getByRole("link", { name: "Lecture studio" }),
+    page.getByRole("link", { name: "Lecture library" }),
   ).toBeVisible();
   await expect(
     page.getByRole("link", { name: "Professor uploads" }),
   ).toBeHidden();
-  await expect(page.getByText("Instructor upload")).toBeHidden();
+  await expect(page.locator("#upload-form")).toBeHidden();
   await expect(page.locator("#library-status")).toHaveText(
-    "No lectures yet. Check back once your professor uploads one.",
+    "No published lectures yet. Explore the demo courses below.",
   );
   // Typing the address does not open the professor page for a student.
   await page.goto("/#professor");
@@ -127,7 +127,7 @@ test("a professor uploads a lecture with a transcript that students can play and
   await page.getByRole("button", { name: "Sign out" }).click();
   await signIn(page, "student@example.test");
   await expect(page.locator("#studio-view")).toBeVisible();
-  await page.locator("#library").selectOption({ label: "Week 1 – Vectors" });
+  await page.getByRole("link", { name: /Week 1 – Vectors/ }).click();
   await expect(
     page.getByRole("heading", { name: "Week 1 – Vectors" }),
   ).toBeVisible();
@@ -142,15 +142,20 @@ test("a professor uploads a lecture with a transcript that students can play and
     )
     .toBe("Vectors have direction");
   // The cross-origin frame must stay readable for Ask.
-  await page.locator("#grant").check();
+  if (await page.locator("#lily-chat").isHidden())
+    await page.locator("#lily-launcher").click();
   await page.locator("#question").fill("What is a vector?");
+  page.once("dialog", (dialog) => dialog.accept());
   await page.locator("#ask").click();
-  await expect(page.locator("#caption")).toHaveText(plan.steps[0].narration);
+  await expect(page.locator(".chat-message.lily")).toContainText(
+    plan.steps[0].narration,
+  );
   expect(questions).toBe(1);
 
   await page.getByRole("button", { name: "Sign out" }).click();
-  await expect(page.locator("#empty")).toBeVisible();
-  await expect(page.locator("#library option")).toHaveCount(1);
+  await expect(page.locator("#library-page")).toBeVisible();
+  await expect(page.locator("#recording-grid a")).toHaveCount(6);
+  expect(await page.locator("video").getAttribute("src")).toBeNull();
 });
 
 test("uploads the player cannot use or the budget cannot hold are refused and leave nothing behind", async ({
@@ -293,7 +298,7 @@ test("signing out while a lecture is still opening never shows it", async ({
   );
   await page.goto("/");
   await signIn(page, "student@example.test");
-  await page.locator("#library").selectOption({ label: "Private lecture" });
+  await page.getByRole("link", { name: /Private lecture/ }).click();
   const signing = await pending;
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(
@@ -304,8 +309,8 @@ test("signing out while a lecture is still opening never shows it", async ({
   await signed;
   await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 200)));
   expect(await page.locator("video").getAttribute("src")).toBeNull();
-  await expect(page.locator("#empty")).toBeVisible();
-  await expect(page.locator("#title")).toHaveText("Lecture studio");
+  await expect(page.locator("#library-page")).toBeVisible();
+  await expect(page.locator("#lecture-page")).toBeHidden();
 });
 
 test("a failed file removal keeps the lecture so deleting can be retried", async ({

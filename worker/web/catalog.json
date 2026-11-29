@@ -1,0 +1,68 @@
+[
+  {
+    "id": "demo-ai",
+    "course": "Foundations of AI and Data Science",
+    "title": "Information theory: entropy and uncertainty",
+    "semester": "Winter 2026/27",
+    "recorded": "2026-11-25T14:45:00Z",
+    "duration": "02:05:48",
+    "description": "Explore how probability, information, and entropy help us reason about uncertainty.",
+    "poster": "/images/ai.svg",
+    "demo": true
+  },
+  {
+    "id": "demo-calculus",
+    "course": "Higher Mathematics",
+    "title": "Integral calculus: from sums to areas",
+    "semester": "Winter 2026/27",
+    "recorded": "2026-11-24T08:30:00Z",
+    "duration": "01:54:59",
+    "description": "Connect Riemann sums to definite integrals and interpret the area under a curve.",
+    "poster": "/images/calculus.svg",
+    "demo": true
+  },
+  {
+    "id": "demo-systems",
+    "course": "Computer Systems",
+    "title": "Inside the processor: instruction pipelines",
+    "semester": "Winter 2026/27",
+    "recorded": "2026-11-23T09:00:00Z",
+    "duration": "01:09:51",
+    "description": "Follow an instruction through a processor and examine the trade-offs of pipelining.",
+    "poster": "/images/systems.svg",
+    "demo": true
+  },
+  {
+    "id": "demo-learning",
+    "course": "Introduction to Deep Learning",
+    "title": "Neural networks and gradient descent",
+    "semester": "Winter 2026/27",
+    "recorded": "2026-11-20T13:00:00Z",
+    "duration": "02:09:59",
+    "description": "Build an intuition for learning through gradients, loss functions, and connected layers.",
+    "poster": "/images/learning.svg",
+    "demo": true
+  },
+  {
+    "id": "demo-algebra",
+    "course": "Linear Algebra",
+    "title": "Vectors, bases, and transformations",
+    "semester": "Winter 2026/27",
+    "recorded": "2026-11-18T10:15:00Z",
+    "duration": "01:32:10",
+    "description": "Visualize how matrices transform vectors and why the choice of basis matters.",
+    "poster": "/images/algebra.svg",
+    "demo": true
+  },
+  {
+    "id": "demo-networks",
+    "course": "Computer Networks",
+    "title": "Routing: finding a path through the network",
+    "semester": "Summer 2026",
+    "recorded": "2026-07-09T08:00:00Z",
+    "duration": "01:28:34",
+    "description": "Compare paths in a network and understand the role of routing algorithms.",
+    "poster": "/images/networks.svg",
+    "demo": true
+  }
+]

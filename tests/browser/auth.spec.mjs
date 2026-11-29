@@ -89,6 +89,25 @@ test("hosted build supports sign-in, session restoration, tutoring and sign-out"
     if (new URL(request.url()).pathname.startsWith("/lectures"))
       libraryRequests.push(request.url());
   });
+  await page.route("**/catalog.json", (route) =>
+    route.fulfill({
+      json: [
+        {
+          id: "hosted-test",
+          title: "Hosted lecture",
+          course: "Test course",
+          semester: "Test semester",
+          description: "Synthetic recording",
+          poster: "/images/library.svg",
+          source: "/sample.webm",
+          demo: false,
+        },
+      ],
+    }),
+  );
+  await page.route("**/sample.webm", (route) =>
+    route.fulfill({ body: readFileSync(clip), contentType: "video/webm" }),
+  );
   const pageResponse = await page.goto("/");
   expect(pageResponse.headers()["content-security-policy"]).toContain(
     "https://*.supabase.co",
@@ -98,41 +117,50 @@ test("hosted build supports sign-in, session restoration, tutoring and sign-out"
     auth: { url: supabase, key: "sb_publishable_test" },
     localLibrary: false,
   });
-  await expect(
-    page.getByRole("navigation", { name: "Lecture library" }),
-  ).toBeHidden();
-  const ask = page.getByRole("button", { name: "Ask Lily" });
-  await page.locator("#file").setInputFiles(clip);
-  await page.locator("#grant").check();
+  await expect(page.locator("#library-page")).toBeVisible();
+  const ask = page.locator("#ask");
+  await page.goto("/#/lecture/hosted-test");
+  await expect
+    .poll(() => page.locator("video").evaluate((v) => v.readyState))
+    .toBeGreaterThanOrEqual(2);
+  if (await page.locator("#lily-chat").isHidden())
+    await page.locator("#lily-launcher").click();
   await page.locator("#question").fill("Explain A");
-  await expect(ask).toBeDisabled();
+  await page.getByText("Account", { exact: true }).click();
   await page.getByLabel("Email").fill(user.email);
   await page.getByLabel("Password").fill("incorrect");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page.locator("#account-status")).toContainText(
     "Could not sign in",
   );
-  await expect(ask).toBeDisabled();
   await page.getByLabel("Password").fill("synthetic-password");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page.getByText(user.email)).toBeVisible();
   await page.reload();
+  await page.getByText("Account", { exact: true }).click();
   await expect(page.getByText(user.email)).toBeVisible();
-  await page.locator("#file").setInputFiles(clip);
-  await page.locator("#grant").check();
+  await page.goto("/#/lecture/hosted-test");
+  await expect
+    .poll(() => page.locator("video").evaluate((v) => v.readyState))
+    .toBeGreaterThanOrEqual(2);
+  if (await page.locator("#lily-chat").isHidden())
+    await page.locator("#lily-launcher").click();
   await page.locator("#question").fill("Explain A");
+  page.once("dialog", (dialog) => dialog.accept());
   await ask.click();
-  await expect(page.locator("#caption")).toHaveText(plan.steps[0].narration);
+  await expect(page.locator(".chat-message.lily")).toContainText(
+    plan.steps[0].narration,
+  );
   expect(submissions).toBe(1);
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(
     page.getByRole("button", { name: "Sign in", exact: true }),
   ).toBeVisible();
-  await expect(ask).toBeDisabled();
-  await expect(page.locator("#caption")).toBeEmpty();
-  await expect(page.locator("#grant")).not.toBeChecked();
+  await expect(page.locator("#messages")).toBeEmpty();
   await page.reload();
+  await page.getByText("Account", { exact: true }).click();
   await expect(
     page.getByRole("button", { name: "Sign in", exact: true }),
   ).toBeVisible();
+  expect(libraryRequests).toEqual([]);
 });
