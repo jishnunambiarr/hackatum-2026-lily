@@ -2,7 +2,7 @@
 -- Covers who can pull lecture_questions for the professor dashboard.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(10);
+select plan(12);
 
 insert into public.admin_emails (email) values ('admin@example.test');
 insert into auth.users (id, email) values
@@ -20,23 +20,33 @@ insert into public.lectures (id, owner, title, video_type, video_bytes, publishe
 
 -- What the recording backend writes with the service role.
 insert into public.lecture_questions
-  (lecture_id, session_id, at_sec, topic, question_tag, follow_up) values
-  ('11111111-1111-4111-8111-111111111111', gen_random_uuid(), 754.2,
+  (lecture_id, learner_key, at_sec, topic, question_tag, follow_up) values
+  ('11111111-1111-4111-8111-111111111111', encode(extensions.gen_random_bytes(32), 'hex'), 754.2,
    'Dijkstra relaxation', 'Why relaxation can lower a distance', false),
-  ('11111111-1111-4111-8111-111111111111', gen_random_uuid(), 760,
+  ('11111111-1111-4111-8111-111111111111', encode(extensions.gen_random_bytes(32), 'hex'), 760,
    'Dijkstra relaxation', null, true);
 
 select throws_ok(
-  $$ insert into public.lecture_questions (lecture_id, session_id, at_sec)
-     values ('99999999-9999-4999-8999-999999999999', gen_random_uuid(), 1) $$,
+  $$ insert into public.lecture_questions (lecture_id, learner_key, at_sec)
+     values ('99999999-9999-4999-8999-999999999999', encode(extensions.gen_random_bytes(32), 'hex'), 1) $$,
   '23503', null,
   'a question for an unknown lecture is rejected'
 );
 select throws_ok(
-  $$ insert into public.lecture_questions (lecture_id, session_id, at_sec, question_tag)
-     values ('11111111-1111-4111-8111-111111111111', gen_random_uuid(), 1, repeat('x', 81)) $$,
+  $$ insert into public.lecture_questions (lecture_id, learner_key, at_sec, question_tag)
+     values ('11111111-1111-4111-8111-111111111111', encode(extensions.gen_random_bytes(32), 'hex'), 1, repeat('x', 81)) $$,
   '23514', null,
   'tags longer than 80 characters are rejected'
+);
+select throws_ok(
+  $$ insert into public.lecture_questions (lecture_id, learner_key, at_sec)
+     values ('11111111-1111-4111-8111-111111111111', 'session-1', 1) $$,
+  '23514', null,
+  'a learner key that is not an HMAC-SHA256 hex digest is rejected'
+);
+select ok(
+  has_table_privilege('authenticated', 'public.lecture_questions', 'select'),
+  'signed-in users are granted select explicitly; row-level security limits the rows'
 );
 
 set local role authenticated;
@@ -52,8 +62,8 @@ select is(
   'the owner sees the question tags'
 );
 select throws_ok(
-  $$ insert into public.lecture_questions (lecture_id, session_id, at_sec)
-     values ('11111111-1111-4111-8111-111111111111', gen_random_uuid(), 1) $$,
+  $$ insert into public.lecture_questions (lecture_id, learner_key, at_sec)
+     values ('11111111-1111-4111-8111-111111111111', encode(extensions.gen_random_bytes(32), 'hex'), 1) $$,
   '42501', null,
   'browsers cannot write questions, even as the owner'
 );

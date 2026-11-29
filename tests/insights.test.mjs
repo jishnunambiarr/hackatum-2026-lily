@@ -2,9 +2,10 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { summarize } from "../worker/web/insights-summary.mjs";
 
-const session = (n) => `00000000-0000-4000-8000-00000000000${n}`;
+// Stand-in for the backend's HMAC-SHA256 learner keys.
+const learner = (n) => String(n).padStart(64, "0");
 const row = (n, topic, at_sec, follow_up = false, question_tag = null) => ({
-  session_id: session(n),
+  learner_key: learner(n),
   topic,
   question_tag,
   at_sec,
@@ -51,19 +52,48 @@ test("the timeline uses readable buckets and withholds moments with too few lear
   ];
   const { timeline } = summarize(rows, 3);
   assert.equal(timeline.bucketSec, 30);
+  assert.equal(timeline.lastSec, 1190);
   assert.equal(timeline.buckets.length, 40);
   assert.deepEqual(timeline.buckets[0], {
     startSec: 0,
     questions: 3,
     learners: 3,
   });
+  // A moment one learner asked about looks exactly like an empty one.
   assert.deepEqual(timeline.buckets[1], {
     startSec: 30,
     questions: null,
     learners: null,
-    withheld: false,
   });
-  assert.equal(timeline.buckets.at(-1).withheld, true);
+  assert.deepEqual(timeline.buckets.at(-1), {
+    startSec: 1170,
+    questions: null,
+    learners: null,
+  });
+  assert.equal(timeline.hiddenMoments, true);
+  const together = [1, 2, 3].map((n) => row(n, "A", 5 + n));
+  assert.equal(summarize(together, 3).timeline.hiddenMoments, false);
+});
+
+test("one learner reopening a lecture counts once, so they cannot pass the threshold alone", () => {
+  // The same learner key on every opening: three questions, one learner.
+  const rows = [10, 20, 30].map((at) => row(1, "Recursion", at));
+  const summary = summarize(
+    [...rows, row(2, "Other", 5), row(3, "Other", 6)],
+    3,
+  );
+  assert.equal(summary.learners, 3);
+  assert.deepEqual(summary.topics, []);
+  assert.equal(summary.hiddenTopics, 2);
+});
+
+test("lectures with very many questions do not overflow the call stack", () => {
+  const rows = Array.from({ length: 200000 }, (_, i) =>
+    row(i % 5, "A", i % 3600),
+  );
+  const summary = summarize(rows, 3);
+  assert.equal(summary.timeline.lastSec, 3599);
+  assert.equal(summary.questions, 200000);
 });
 
 test("a lecture with fewer learners than the threshold reveals no counts", () => {

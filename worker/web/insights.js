@@ -80,11 +80,9 @@ function renderTimeline(summary) {
     const range = `${clock(bucket.startSec)}–${clock(bucket.startSec + bucketSec)}`;
     const text = bucket.questions
       ? `${range}: ${plural(bucket.questions, "question")} from ${plural(bucket.learners, "learner")}`
-      : bucket.withheld
-        ? `${range}: questions from fewer than ${plural(summary.minLearners, "learner")} (hidden)`
-        : `${range}: no questions`;
+      : `${range}: none to show`;
     const column = document.createElement("span");
-    column.className = "column" + (bucket.withheld ? " withheld" : "");
+    column.className = "column";
     column.title = text;
     const fill = document.createElement("span");
     fill.style.height = (100 * (bucket.questions ?? 0)) / most + "%";
@@ -93,8 +91,8 @@ function renderTimeline(summary) {
     const row = document.createElement("tr");
     for (const value of [
       range,
-      bucket.questions ?? (bucket.withheld ? "hidden" : 0),
-      bucket.learners ?? (bucket.withheld ? "hidden" : 0),
+      bucket.questions ?? "–",
+      bucket.learners ?? "–",
     ]) {
       const cell = document.createElement("td");
       cell.textContent = value;
@@ -119,10 +117,15 @@ function renderTimeline(summary) {
     (peaks.length
       ? "Busiest: " +
         peaks.map((b) => clock(b.startSec)).join(", ") +
-        ". Hover a column for details."
-      : "Hatched columns had questions from too few learners to show.");
+        ". Hover a column for details. "
+      : "") +
+    (summary.timeline.hiddenMoments
+      ? `Some moments are hidden because fewer than ${plural(summary.minLearners, "learner")} asked then.`
+      : "");
   el("axis-start").textContent = "0:00";
-  el("axis-end").textContent = clock(buckets.length * bucketSec);
+  // The timeline ends at the last question, not at the end of the video.
+  el("axis-end").textContent =
+    "last question " + clock(summary.timeline.lastSec);
   el("timeline-section").hidden = false;
 }
 
@@ -131,7 +134,7 @@ async function pullQuestions(client, lectureId) {
   for (let from = 0; ; from += page) {
     const { data, error } = await client
       .from("lecture_questions")
-      .select("session_id,at_sec,topic,question_tag,follow_up")
+      .select("learner_key,at_sec,topic,question_tag,follow_up")
       .eq("lecture_id", lectureId)
       .order("id")
       .range(from, from + page - 1);
@@ -170,8 +173,10 @@ export async function showInsights(client, lectureId) {
     renderTopics(summary);
     renderTimeline(summary);
   } catch (error) {
+    // Raw PostgREST or network errors are for developers, not professors.
+    console.error("Could not load question insights", error);
     if (id === loads)
       el("insights-status").textContent =
-        error?.message || "Could not load question insights. Retry.";
+        "Could not load question insights. Refresh to try again.";
   }
 }

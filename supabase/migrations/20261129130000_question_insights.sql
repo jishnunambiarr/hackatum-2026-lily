@@ -10,8 +10,11 @@ create table public.lecture_questions (
   created_at timestamptz not null default now(),
   -- Unknown lectures are rejected; deleting a lecture deletes its questions.
   lecture_id uuid not null references public.lectures (id) on delete cascade,
-  -- Random per lecture opening in the browser; never linked to an account.
-  session_id uuid not null,
+  -- Stable pseudonym for one learner in this lecture, so the 3-learner threshold
+  -- counts people, not lecture openings. The backend derives it as
+  -- hex(HMAC-SHA256(server secret, user_id || ':' || lecture_id)): it never
+  -- reaches the browser that asks and cannot be linked across lectures.
+  learner_key text not null check (learner_key ~ '^[0-9a-f]{64}$'),
   -- Playback position of the paused frame, in seconds.
   at_sec numeric(7, 1) not null check (at_sec >= 0 and at_sec <= 86400),
   -- LLM concept label, e.g. "Dijkstra relaxation"; null when none was given.
@@ -42,3 +45,5 @@ create policy "Lecture owners and admins read their lectures' questions"
 
 revoke all on public.lecture_questions from anon;
 revoke insert, update, delete, truncate on public.lecture_questions from authenticated;
+-- Grant reads explicitly instead of relying on Supabase's automatic API grants.
+grant select on public.lecture_questions to authenticated;

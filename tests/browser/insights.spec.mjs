@@ -3,8 +3,8 @@ import { fakeSupabase, signIn, supabaseUrl } from "./fake-supabase.mjs";
 
 test.use({ baseURL: "http://127.0.0.1:18788" });
 const lectureId = "00000000-0000-4000-9000-000000000001";
-const session = (n) =>
-  "00000000-0000-4000-8000-1000000000" + String(n).padStart(2, "0");
+// Stand-in for the backend's HMAC-SHA256 learner keys.
+const learner = (n) => String(n).padStart(64, "0");
 const question = (
   n,
   topic,
@@ -13,7 +13,7 @@ const question = (
   follow_up = false,
 ) => ({
   lecture_id: lectureId,
-  session_id: session(n),
+  learner_key: learner(n),
   at_sec,
   topic,
   question_tag,
@@ -133,7 +133,13 @@ test("a professor opens insights for their lecture from Your lectures", async ({
   );
   await expect(page.locator("#timeline .column").first()).toBeAttached();
   await page.getByText("Show as table").click();
-  await expect(page.locator("#timeline-table")).toContainText("hidden");
+  // The lone negative-edges question leaves no trace at its moment.
+  await expect(page.locator("#timeline-table")).not.toContainText("hidden");
+  await expect(page.locator("#timeline .withheld")).toHaveCount(0);
+  await expect(page.locator("#timeline-note")).toContainText(
+    "Some moments are hidden because fewer than 3 learners asked then.",
+  );
+  await expect(page.locator("#axis-end")).toHaveText("last question 35:00");
   await page.getByRole("link", { name: "← Your lectures" }).click();
   await expect(page.locator("#professor-view")).toBeVisible();
 });
@@ -154,4 +160,29 @@ test("another professor gets no rows and a student cannot open the view", async 
   await expect(page.locator("#signed-in-role")).toHaveText("Student");
   await expect(page.locator("#insights-view")).toBeHidden();
   await expect(page.locator("#studio-view")).toBeVisible();
+});
+
+test("a failed pull shows a friendly message instead of the database error", async ({
+  page,
+}) => {
+  await setUp(page);
+  // Registered later, so it wins over the setUp route.
+  await page.route(supabaseUrl + "/rest/v1/lecture_questions*", (route) =>
+    route.fulfill({
+      status: 403,
+      headers: { "access-control-allow-origin": "*" },
+      json: {
+        code: "42501",
+        message: "permission denied for table lecture_questions",
+      },
+    }),
+  );
+  const logged = [];
+  page.on("console", (message) => logged.push(message.text()));
+  await page.goto("/#insights/" + lectureId);
+  await signIn(page, "prof@example.test");
+  await expect(page.locator("#insights-status")).toHaveText(
+    "Could not load question insights. Refresh to try again.",
+  );
+  expect(logged.join("\n")).toContain("Could not load question insights");
 });

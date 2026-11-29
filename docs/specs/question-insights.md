@@ -14,8 +14,8 @@ This slice owns the dashboard and the table it reads. It does not record questio
 
 | Column | Meaning |
 | --- | --- |
-| `lecture_id` | `lectures.id`. Unknown lectures are rejected; deleting a lecture deletes its rows |
-| `session_id` | Random per lecture opening in the browser, never an account id |
+| `lecture_id` | `lectures.id`. Unknown lectures are rejected; deleting a lecture deletes its rows. The studio deletes the lecture row only after both Storage removals succeed, so if a file removal fails the questions stay until the delete is retried |
+| `learner_key` | Stable pseudonym for one learner in this lecture: hex `HMAC-SHA256(server secret, user_id + ":" + lecture_id)`, 64 characters. Computed by the backend, never sent to the browser that asks, and not linkable across lectures. Reopening a lecture keeps the same key, so the threshold counts people |
 | `at_sec` | Playback position of the paused frame, 0–86400 s |
 | `topic` | LLM concept label, 1–60 characters, or null |
 | `question_tag` | LLM summary of what was asked, 1–80 characters, or null. Never the learner's wording |
@@ -27,7 +27,7 @@ No account, question text, frame or answer is stored. Browsers cannot insert, up
 
 - Pulls the lecture's rows page by page (1,000 per request) and summarizes them in the browser ([summary module](../../worker/web/insights-summary.mjs)).
 - Groups topics and tags case-, space- and trailing-punctuation-insensitively. Ranks concepts by distinct learners, then questions, so one persistent learner cannot dominate.
-- Hides concepts, timeline buckets and the whole lecture when fewer than 3 distinct sessions contributed. This is display-level suppression: the owner's browser receives the rows. Move aggregation into a database function if raw rows must never leave Postgres.
+- Hides concepts, timeline moments and the whole lecture when fewer than 3 distinct learners contributed. A hidden moment looks exactly like an empty one; only a note says that some moments are hidden. This is display-level suppression: the owner's browser receives the rows. Move aggregation into a database function if raw rows must never leave Postgres.
 - Students and signed-out visitors cannot open the view. Another professor sees no data.
 
 ## Acceptance evidence
