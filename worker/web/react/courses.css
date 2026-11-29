@@ -1,0 +1,139 @@
+.course-space {
+  max-width: 1080px;
+  margin: auto;
+}
+.course-space h1 {
+  margin: 22px 0 32px;
+}
+.course-heading,
+.course-line,
+.course-resource,
+.course-tabs {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+.course-heading {
+  justify-content: space-between;
+}
+.course-line,
+.course-resource {
+  padding: 20px 4px;
+  border-bottom: 1px solid var(--line);
+}
+.course-line > a,
+.course-resource span {
+  flex: 1;
+}
+.course-space small,
+.course-next strong {
+  display: block;
+}
+.course-space small {
+  color: var(--muted);
+}
+.course-next {
+  position: relative;
+  display: block;
+  padding: 28px;
+  border-radius: 16px;
+  background: #322d47;
+  border: 1px solid #5c507b;
+}
+.course-next strong {
+  font-size: 24px;
+  margin-top: 6px;
+}
+.course-next svg {
+  position: absolute;
+  right: 22px;
+  top: 22px;
+}
+.course-week {
+  display: grid;
+  grid-template-columns: 110px 1fr;
+  margin-top: 24px;
+}
+.course-week h2 {
+  padding-top: 15px;
+}
+.course-resource svg,
+.course-line svg {
+  color: var(--accent);
+}
+.sheet-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(210px, 1fr);
+  align-items: start;
+  gap: 22px;
+}
+.sheet-paper {
+  position: relative;
+  line-height: 0;
+}
+.sheet-paper img {
+  width: 100%;
+  height: auto;
+}
+.sheet-paper canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.sheet-paper .student-ink {
+  pointer-events: auto;
+  touch-action: none;
+  cursor: crosshair;
+}
+.course-form {
+  display: grid;
+  gap: 12px;
+  padding: 20px;
+  background: var(--panel);
+  border-radius: 12px;
+  margin-bottom: 20px;
+}
+.course-form label {
+  display: grid;
+  gap: 6px;
+}
+.course-form input,
+.course-form textarea {
+  background: var(--app-bg);
+  border: 1px solid var(--line);
+  color: inherit;
+  padding: 10px;
+  border-radius: 6px;
+  font: inherit;
+}
+.course-tabs {
+  margin-bottom: 24px;
+  flex-wrap: wrap;
+}
+.course-space details {
+  margin-top: 20px;
+}
+.course-space summary {
+  cursor: pointer;
+}
+.course-space a:hover {
+  color: var(--accent);
+}
+@media (max-width: 800px) {
+  .sheet-layout,
+  .course-week {
+    grid-template-columns: 1fr;
+  }
+  .course-heading {
+    flex-wrap: wrap;
+  }
+}
+
+.workspace.course-shell {
+  display: block;
+}
+.course-shell > .sidebar {
+  display: none;
+}

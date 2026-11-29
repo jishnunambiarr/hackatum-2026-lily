@@ -1,4 +1,8 @@
-import { teachingResponseFormat } from "./teaching-schema.mjs";
+import {
+  teachingResponseFormat,
+  assignmentResponseFormat,
+  categories,
+} from "./teaching-schema.mjs";
 
 const defaultModel = "gpt-5.4";
 const operations = ["node", "arrow", "highlight", "updateText"];
@@ -147,7 +151,14 @@ Use opposite bounding corners for a circle or start/end points for a stroke. Onl
 Use a mark when pointing to an existing element. If the student asks for a whiteboard, build a diagram with commands even if you also draw a mark on the slide.
 Each plan needs a diagram or a mark. Coordinate each short sentence with its visual step.`;
 
-export async function teach(input, env, fetchModel = fetch, signal) {
+export async function teach(
+  input,
+  env,
+  fetchModel = fetch,
+  signal,
+  modeRule = "",
+  onUsage,
+) {
   try {
     requireValue(
       input.authorized === true && boundedText(input.question, 1200),
@@ -180,15 +191,26 @@ export async function teach(input, env, fetchModel = fetch, signal) {
     );
   const model = env.LILY_MODEL_ID || defaultModel;
   const responseFormat =
-    model === defaultModel ? teachingResponseFormat : { type: "json_object" };
+    model === defaultModel
+      ? onUsage
+        ? assignmentResponseFormat
+        : teachingResponseFormat
+      : { type: "json_object" };
+  const teachingPrompt = [
+    prompt,
+    modeRule,
+    onUsage ? "Classify this turn in usage with category and helpLevel." : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
   const messages = [
     {
       role: "system",
       content:
         input.whiteboard === true
-          ? prompt +
+          ? teachingPrompt +
             " The student requested a dedicated whiteboard. Leave all video marks null. Use at least two narrated steps with board commands, building on existing nodes. Explain one relationship per step."
-          : prompt,
+          : teachingPrompt,
     },
     {
       role: "user",
@@ -201,6 +223,17 @@ export async function teach(input, env, fetchModel = fetch, signal) {
           type: "text",
           text: JSON.stringify({
             question: input.question,
+            ...(typeof input.context?.example === "string"
+              ? { lectureExample: input.context.example.slice(0, 1200) }
+              : {}),
+            ...(Array.isArray(input.context?.lectures)
+              ? {
+                  relatedLectureTitles: input.context.lectures
+                    .slice(0, 4)
+                    .filter((l) => typeof l === "string")
+                    .map((l) => l.slice(0, 200)),
+                }
+              : {}),
             board: input.board,
             recent: input.history,
           }),
@@ -261,6 +294,8 @@ export async function teach(input, env, fetchModel = fetch, signal) {
       const plan = JSON.parse(
         raw.replace(/^`{3}(?:json)?\s*/i, "").replace(/\s*`{3}$/, ""),
       );
+      const usage = plan.usage;
+      delete plan.usage;
       for (const step of plan.steps) {
         if (input.whiteboard === true || step?.mark === null) delete step.mark;
       }
@@ -270,6 +305,16 @@ export async function teach(input, env, fetchModel = fetch, signal) {
           plan.steps.filter((step) => step.commands.length).length >= 2,
           "Build a worked diagram across at least two steps with board commands.",
         );
+      if (
+        onUsage &&
+        categories.includes(usage?.category) &&
+        ["guiding_question", "feedback"].includes(usage.helpLevel)
+      )
+        onUsage({
+          category: usage.category,
+          helpLevel: usage.helpLevel,
+          summary: null,
+        });
       return Response.json({ model, plan });
     } catch (error) {
       if (signal?.aborted) break;

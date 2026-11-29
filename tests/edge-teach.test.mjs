@@ -219,3 +219,66 @@ test("a rejected ElevenLabs request returns a recoverable error and honors the c
   assert.equal(res.status, 502);
   assert.deepEqual(await res.json(), { error: "Lily’s voice is unavailable." });
 });
+
+test("stored exam mode overrides the client and usage records contain only classified help", async () => {
+  const a = "00000000-0000-4000-8000-000000000099";
+  let policy, usage;
+  const handler = createTeachHandler(
+    { ...env, SUPABASE_SERVICE_ROLE_KEY: "service-test" },
+    (url, options) => {
+      const path = new URL(url).pathname;
+      if (path === "/auth/v1/user") return Response.json({ id: "student" });
+      if (path === "/rest/v1/assignments")
+        return Response.json([{ kind: "exam" }]);
+      if (path.endsWith("record_usage")) {
+        usage = JSON.parse(options.body);
+        return new Response(null, { status: 204 });
+      }
+      policy = JSON.parse(options.body).messages[0].content;
+      return Response.json({
+        choices: [
+          {
+            message: {
+              content: JSON.stringify({
+                ...plan,
+                usage: { category: "why", helpLevel: "guiding_question" },
+              }),
+            },
+          },
+        ],
+      });
+    },
+  );
+  const res = await handler(
+    post(JSON.stringify({ ...input, context: { id: a, kind: "lecture" } })),
+  );
+  assert.equal(res.status, 200);
+  assert.match(policy, /attempt before giving hints/);
+  assert.deepEqual(usage, {
+    s: "student",
+    a,
+    m: "exam",
+    h: "guiding_question",
+    c: "why",
+    t: null,
+  });
+  assert.deepEqual((await res.json()).plan, plan);
+});
+
+test("an unavailable assignment never falls back to general tutoring", async () => {
+  const handler = createTeachHandler(env, (url) => {
+    const path = new URL(url).pathname;
+    if (path === "/auth/v1/user") return Response.json({ id: "student" });
+    if (path === "/rest/v1/assignments") return Response.json([]);
+    assert.fail("The missing assignment reached the model");
+  });
+  const res = await handler(
+    post(
+      JSON.stringify({
+        ...input,
+        context: { id: "00000000-0000-4000-8000-000000000099", kind: "exam" },
+      }),
+    ),
+  );
+  assert.equal(res.status, 422);
+});

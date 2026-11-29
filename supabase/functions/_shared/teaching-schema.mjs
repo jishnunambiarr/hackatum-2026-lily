@@ -55,3 +55,28 @@ export const teachingResponseFormat = {
     }),
   },
 };
+
+export const categories = [
+  "explanation",
+  "why",
+  "how_to",
+  "example",
+  "definition",
+  "prerequisite",
+  "notation",
+  "other",
+];
+export const assignmentResponseFormat = {
+  ...teachingResponseFormat,
+  json_schema: {
+    ...teachingResponseFormat.json_schema,
+    name: "worksheet_plan",
+    schema: object({
+      ...teachingResponseFormat.json_schema.schema.properties,
+      usage: object({
+        category: values("string", ...categories),
+        helpLevel: values("string", "guiding_question", "feedback"),
+      }),
+    }),
+  },
+};
