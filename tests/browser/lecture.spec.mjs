@@ -300,6 +300,8 @@ test("a live voice question can request a whiteboard and Escape cancels a pendin
   });
   await page.locator("#lily-launcher").click();
   await page.getByRole("button", { name: "Explain on whiteboard" }).click();
+  await expect(page.locator("#diagram")).toBeVisible();
+  await expect(page.locator("#diagram .tl-shape")).toHaveCount(0);
   await page.keyboard.press("Meta+k");
   await page.evaluate(() => window.recognitions[0].result("Explain", false));
   await expect(page.locator("#voice-preview")).toBeVisible();
@@ -364,4 +366,74 @@ test("a live voice question can request a whiteboard and Escape cancels a pendin
   });
   await expect(page.locator("#voice-overlay")).toBeHidden();
   expect(questions).toHaveLength(1);
+  await page.getByRole("button", { name: "Clear whiteboard" }).click();
+  await expect(page.locator("#diagram")).toBeVisible();
+  await expect(page.locator("#diagram .tl-shape")).toHaveCount(0);
+  await page.getByRole("textbox", { name: "Message Lily" }).fill("Draw again.");
+  await page.getByRole("button", { name: "Send message" }).click();
+  await expect.poll(() => questions.length).toBe(2);
+  expect(questions[1].board).toEqual({ nodes: [], arrows: [] });
+});
+
+test("automatic narration waits for the visible board reveal before advancing", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await selectClip(page);
+  await page.evaluate(() => {
+    Object.defineProperty(window, "speechSynthesis", {
+      value: {
+        speak: (speech) => queueMicrotask(() => speech.onend()),
+        cancel() {},
+      },
+    });
+    window.reveals = [];
+    let startedUnder;
+    const currentCaption = () =>
+      document.querySelector(".chat-message.lily:last-of-type p")?.textContent;
+    const observer = new MutationObserver((records) => {
+      for (const { target, oldValue } of records) {
+        if (!target.matches(".board-lily")) continue;
+        if (!target.hidden && startedUnder === undefined)
+          startedUnder = currentCaption();
+        if (target.hidden && oldValue === null && startedUnder !== undefined) {
+          window.reveals.push({
+            startedUnder,
+            finishedUnder: currentCaption(),
+          });
+          startedUnder = undefined;
+        }
+      }
+    });
+    observer.observe(document.body, {
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["hidden"],
+      attributeOldValue: true,
+    });
+  });
+  const first = {
+    narration: "Start with the whole graph.",
+    commands: plan.steps.flatMap((step) => step.commands),
+  };
+  const second = {
+    narration: "Then inspect the starting node.",
+    commands: [{ type: "highlight", id: "a" }],
+  };
+  await page.route("**/teach", (route) =>
+    route.fulfill({ json: { plan: { ...plan, steps: [first, second] } } }),
+  );
+  await page.locator("#lily-launcher").click();
+  await page.getByRole("button", { name: "Explain on whiteboard" }).click();
+  await page
+    .getByRole("textbox", { name: "Message Lily" })
+    .fill("Draw the graph.");
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.getByRole("button", { name: "Send message" }).click();
+  await expect(page.locator("#quiz")).toBeVisible();
+  const reveals = await page.evaluate(() => window.reveals);
+  expect(reveals).toEqual([
+    { startedUnder: first.narration, finishedUnder: first.narration },
+    { startedUnder: second.narration, finishedUnder: second.narration },
+  ]);
 });

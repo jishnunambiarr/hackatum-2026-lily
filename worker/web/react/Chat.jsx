@@ -10,12 +10,14 @@ import {
   Minimize2,
   Presentation,
   PanelsTopLeft,
+  Eraser,
 } from "lucide-react";
 import { IconControl } from "./ui.jsx";
 import { BoardHandle } from "./BoardHandle.jsx";
 import { createTutor } from "./tutor.js";
 import { connectVoice } from "../voice-input.js";
 const ConceptBoard = React.lazy(() => import("./ConceptBoard.jsx"));
+const emptyBoard = { nodes: [], arrows: [] };
 export function Chat({ stage, sessionKey, target }) {
   const [open, setOpen] = useState(false),
     [expanded, setExpanded] = useState(false),
@@ -48,9 +50,26 @@ export function Chat({ stage, sessionKey, target }) {
   openRef.current = open;
   useEffect(() => {
     const tutor = createTutor(() => currentTarget.current, {
-      board: (scene) => {
-        setBoard(scene);
-        setBoardOpen(Boolean(scene));
+      board: (scene, onRevealComplete) => {
+        if (!scene) {
+          setBoard(null);
+          setBoardOpen(false);
+          return;
+        }
+        const nextBoard = {
+          scene,
+          finishReveal() {
+            if (!onRevealComplete) return;
+            const complete = onRevealComplete;
+            onRevealComplete = null;
+            setBoard((current) =>
+              current === nextBoard ? { scene } : current,
+            );
+            complete();
+          },
+        };
+        setBoard(nextBoard);
+        setBoardOpen(true);
       },
       phase: setPhase,
       active: setActive,
@@ -330,7 +349,10 @@ export function Chat({ stage, sessionKey, target }) {
               label="Explain on whiteboard"
               aria-pressed={requested}
               variant={requested ? "solid" : "ghost"}
-              onClick={() => setRequested((v) => !v)}
+              onClick={() => {
+                setRequested(!requested);
+                if (!requested) setBoardOpen(true);
+              }}
             >
               <Presentation size={18} />
             </IconControl>
@@ -376,7 +398,7 @@ export function Chat({ stage, sessionKey, target }) {
           </div>
         </form>
       </section>
-      {open && boardOpen && board && (
+      {open && boardOpen && (
         <aside
           id="board"
           className={largeBoard ? "concept-board large-board" : "concept-board"}
@@ -385,6 +407,16 @@ export function Chat({ stage, sessionKey, target }) {
           <header>
             <BoardHandle expanded={largeBoard} />
             <IconControl
+              label="Clear whiteboard"
+              disabled={!board}
+              onClick={() => {
+                engine.current.clearBoard();
+                setBoardOpen(true);
+              }}
+            >
+              <Eraser size={16} />
+            </IconControl>
+            <IconControl
               label={largeBoard ? "Reduce whiteboard" : "Expand whiteboard"}
               onClick={() => setLargeBoard((v) => !v)}
             >
@@ -392,13 +424,20 @@ export function Chat({ stage, sessionKey, target }) {
             </IconControl>
             <IconControl
               label="Close whiteboard"
-              onClick={() => setBoardOpen(false)}
+              onClick={() => {
+                setBoardOpen(false);
+                board?.finishReveal?.();
+              }}
             >
               <X size={16} />
             </IconControl>
           </header>
           <React.Suspense fallback={<p>Opening board…</p>}>
-            <ConceptBoard board={board} active={active} />
+            <ConceptBoard
+              board={board?.scene ?? emptyBoard}
+              onRevealComplete={board?.finishReveal}
+              active={active}
+            />
           </React.Suspense>
         </aside>
       )}

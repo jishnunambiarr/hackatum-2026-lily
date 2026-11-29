@@ -59,16 +59,18 @@ export function createTutor(getTarget, ui) {
       ui.message(current.narration);
       remember("Lily: " + current.narration);
       let spoken = false,
-        drawn = !current.mark && !current.commands.length,
+        inkDrawn = !current.mark,
+        boardDrawn = !current.commands.length,
         advanced = false,
         drawingStarted = false;
       function advance() {
-        if (id !== turn || advanced || !spoken || !drawn) return;
+        if (id !== turn || advanced || !spoken || !inkDrawn || !boardDrawn)
+          return;
         advanced = true;
         step();
       }
       function startDrawing() {
-        if (id !== turn || drawn || drawingStarted) return;
+        if (id !== turn || (inkDrawn && boardDrawn) || drawingStarted) return;
         drawingStarted = true;
         const start = performance.now();
         function frame(now) {
@@ -76,10 +78,13 @@ export function createTutor(getTarget, ui) {
           const p = matchMedia("(prefers-reduced-motion: reduce)").matches
             ? 1
             : Math.max(0, Math.min(1, (now - start) / 650));
-          drawing.paintStep(current, p);
-          if (p < 1) animation = requestAnimationFrame(frame);
+          drawing.paintStep(current, p, () => {
+            boardDrawn = true;
+            advance();
+          });
+          if (!inkDrawn && p < 1) animation = requestAnimationFrame(frame);
           else {
-            drawn = true;
+            inkDrawn = true;
             advance();
           }
         }
@@ -207,6 +212,11 @@ export function createTutor(getTarget, ui) {
     ask,
     cancel,
     reset,
+    clearBoard() {
+      cancel();
+      drawing.reset();
+      ui.quiz(null);
+    },
     setStage(next) {
       reset();
       stage = next;
