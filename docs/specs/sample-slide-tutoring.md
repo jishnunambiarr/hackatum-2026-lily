@@ -4,7 +4,7 @@
 
 Open **Lecture library → Try a sample slide**. Ask Lily why a model should be tested on a cat photo it has never seen, then continue to **AI 101** when that recording is available. If AI 101 is absent, offer the first playable recording the account can already access. If there are no playable recordings, link to the library.
 
-The slide route uses a bundled illustration and an annotation canvas. The browser encodes just the illustration as a JPEG through the existing tutoring request. The composer and recording overlay explain what the send action shares. The hosted gateway applies the existing session check. Assignment policy and lecture timeline lookups still use their respective stages. Navigating to the lecture clears the slide conversation and changes the next request to the video frame.
+The slide route uses a bundled illustration and an annotation canvas. When the learner sends a question, the browser encodes just the illustration as a JPEG through the existing tutoring request. The hosted gateway applies the existing session check. Assignment policy and lecture timeline lookups still use their respective stages. Navigating to the lecture clears the slide conversation and changes the next request to the video frame.
 
 | Action | Evidence |
 | --- | --- |

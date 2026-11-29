@@ -19,7 +19,11 @@ const audio = {
   body: Buffer.from("ID3"),
 };
 
-async function openStudio(page, speak, mockAudio = true) {
+async function openStudio(
+  page,
+  speak,
+  { mockAudio = true, whiteboard = false } = {},
+) {
   const requests = [];
   await fakeSupabase(page, {
     users: [
@@ -39,6 +43,7 @@ async function openStudio(page, speak, mockAudio = true) {
       return speak(route);
     }
     expect(request.voice).toBe("elevenlabs");
+    expect(request.whiteboard).toBe(whiteboard);
     return route.fulfill({
       headers,
       json: { plan, voiceGrants: ["grant-a", "grant-b"] },
@@ -89,6 +94,8 @@ async function openStudio(page, speak, mockAudio = true) {
     .toBeGreaterThanOrEqual(2);
   if (await page.locator("#lily-chat").isHidden())
     await page.locator("#lily-launcher").click();
+  if (whiteboard)
+    await page.getByRole("button", { name: "Explain on whiteboard" }).click();
   await page.locator("#question").fill("Explain A.");
   await page.locator("#ask").click();
   return requests;
@@ -97,14 +104,16 @@ async function openStudio(page, speak, mockAudio = true) {
 test("ElevenLabs audio gates drawing steps and Stop silences the active clip", async ({
   page,
 }) => {
-  const requests = await openStudio(page, (route) => route.fulfill(audio));
+  const requests = await openStudio(page, (route) => route.fulfill(audio), {
+    whiteboard: true,
+  });
   await expect(page.locator(".chat-message.lily").last()).toHaveText(
     plan.steps[0].narration,
   );
   await expect
     .poll(() => page.evaluate(() => window.clips[0]?.playing))
     .toBe(true);
-  await expect(page.locator("#diagram")).toBeVisible();
+  await expect(page.locator("#diagram .tl-shape").first()).toBeVisible();
   expect(requests).toEqual([
     { type: "narrate", text: plan.steps[0].narration, voiceGrant: "grant-a" },
   ]);
@@ -196,7 +205,7 @@ test("the hosted browser plays a fetched audio blob and advances without Next", 
         headers: { ...headers, "content-type": "audio/wav" },
         body: wav,
       }),
-    false,
+    { mockAudio: false },
   );
   await expect(
     page.getByRole("button", { name: plan.check.choices[0], exact: true }),

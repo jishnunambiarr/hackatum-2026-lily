@@ -139,9 +139,7 @@ test("a professor uploads a lecture whose generated transcript students can read
   if (await page.locator("#lily-chat").isHidden())
     await page.locator("#lily-launcher").click();
   await page.locator("#question").fill("What is a vector?");
-  await expect(page.locator("#chat-sharing")).toContainText(
-    "available transcript and slide context",
-  );
+  await expect(page.getByText(/^Sending shares/)).toHaveCount(0);
   expect(questions).toBe(0);
   await page.locator("#ask").click();
   await expect(page.locator(".chat-message.lily")).toContainText(

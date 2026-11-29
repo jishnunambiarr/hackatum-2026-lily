@@ -2,7 +2,7 @@
 
 **Implemented for review.** [Platform and rendering decision](../decisions/003-live-drawing-playback.md).
 
-An instructor uploads a permitted lecture. A learner opens it in the same studio, pauses on a slide and asks a question. Lily points to the slide when the answer refers to a visible detail. For a relationship such as how two concepts connect, she can open a separate whiteboard beneath the player. Both surfaces advance with each explanation step. Private local playback is available as a shortcut.
+An instructor uploads a permitted lecture. A learner opens it in the same studio, pauses on a slide and asks a question. Lily points to the slide when the answer refers to a visible detail. For a separate diagram, the learner selects **Explain on whiteboard** before sending. Drawings advance with each explanation step. Private local playback is available as a shortcut.
 
 ## Boundaries and failure handling
 
