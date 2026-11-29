@@ -27,7 +27,22 @@ export function Insights({ account, route }) {
         <h1 id="insights-title">Question insights</h1>
         <p id="insights-status" role="status"></p>
         <p id="totals" className="note" hidden></p>
+        <p id="headline" className="headline" hidden></p>
         <p id="fresh" className="fresh" hidden></p>
+        <section
+          id="categories-section"
+          aria-labelledby="categories-heading"
+          hidden
+        >
+          <h2 id="categories-heading">What kind of help learners asked for</h2>
+          <div
+            id="categories"
+            className="categories"
+            role="group"
+            aria-labelledby="categories-heading"
+          ></div>
+          <p id="categories-note" className="note"></p>
+        </section>
         <section
           id="timeline-section"
           aria-labelledby="timeline-heading"
@@ -82,6 +97,7 @@ export function Insights({ account, route }) {
                   <th scope="col">Video time</th>
                   <th scope="col">Questions</th>
                   <th scope="col">Learners</th>
+                  <th scope="col">Mostly</th>
                   <th scope="col" className="viewer-col" hidden>
                     Viewers
                   </th>
@@ -94,6 +110,11 @@ export function Insights({ account, route }) {
             </table>
           </details>
         </section>
+        <section id="left-section" aria-labelledby="left-heading" hidden>
+          <h2 id="left-heading">Where students left</h2>
+          <p id="left-note" className="note"></p>
+          <ol id="left"></ol>
+        </section>
         <section id="topics-section" aria-labelledby="topics-heading" hidden>
           <h2 id="topics-heading">Most asked to explain</h2>
           <p className="note">
@@ -103,6 +124,15 @@ export function Insights({ account, route }) {
           </p>
           <ol id="topics"></ol>
           <p id="hidden-topics" className="note" hidden></p>
+        </section>
+        <section id="asked-section" aria-labelledby="asked-heading" hidden>
+          <h2 id="asked-heading">Questions asked most</h2>
+          <p className="note">
+            Generated summaries of what learners asked, ranked by the number of
+            learners, never their own wording. Follow-ups are not counted.
+          </p>
+          <ol id="asked"></ol>
+          <p id="hidden-asked" className="note" hidden></p>
         </section>
         <section id="landing-section" aria-labelledby="landing-heading" hidden>
           <h2 id="landing-heading">Which explanations didn't land</h2>

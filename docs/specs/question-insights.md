@@ -54,6 +54,11 @@ Run the database tests with `supabase start` then `supabase test db`.
 | Questions over time | Learners asking per day, week or month, a sparkline per concept, and dashed markers for logged changes | Shows whether confusion fades or a change helped |
 | Changes you made | Professors log a change with an optional video time. Each change compares learners asking (or the share of viewers) within two minutes of that time, in the 14 days before and since | Answers "did my fix work?" |
 | New since your last visit | Questions and concepts added since this browser last opened the lecture's insights | Brings professors back to what changed |
+| Headline | The hardest moment (highest share of viewers who asked, or most learners without watch data) with its main category, and the moment most viewers left, each with a play button | A professor can name the worst moment of a lecture from one screen (#31) |
+| Kinds of question | Learners and questions per category, as buttons that filter the question views to one category. Totals and leaving keep counting everything | Separates "why" confusion from missing definitions or notation |
+| Category on each moment | A timeline moment, its preview and its table row show the category most of its learners asked, only when at least three of them did | Tells what kind of help a hotspot needs |
+| Where students left | Up to three moments holding the most learners' last watched second, leaving out those who reached the end, with what was asked there | Finds where the lecture lost people, not just where it confused them |
+| Questions asked most | Generated question summaries ranked by learners, with their typical moment and category. Follow-ups are not counted | The concrete questions to answer in the next lecture |
 | Course overview | `#course`: lectures ranked by share of viewers who asked, then questions per learner, and concepts that at least three learners asked about in two or more lectures | Recurring concepts point at missing background |
 
 ### Table contract: `lecture_watch_spans`
