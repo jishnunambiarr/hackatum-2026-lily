@@ -15,6 +15,7 @@ import {
   deleteLecture,
 } from "../data/lectures.js";
 import { processLecture } from "../ingest/process.js";
+import { sampleInsightsId } from "../data/sample-insights.js";
 import {
   formatBytes,
   titleFromFilename,
@@ -181,7 +182,10 @@ export function Professor({ account, onChanged }) {
             />
           </div>
           <h2>Your lectures</h2>
-          <a href="#course">Course overview</a>
+          <div className="lecture-insights-links">
+            <a href="#course">Course overview</a>
+            <a href={"#insights/" + sampleInsightsId}>Open sample dashboard</a>
+          </div>
           {!items.length && (
             <p className="muted" id="my-lectures-empty">
               You haven't uploaded any lectures yet.

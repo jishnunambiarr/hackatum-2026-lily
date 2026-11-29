@@ -50,13 +50,21 @@ const questions = [
   question(5, "Dijkstra relaxation", 762, null, true, 9),
   question(2, "Priority queues", 1500, "Why a heap", false, 2),
   question(4, "Priority queues", 1510, "Why a heap", false, 2),
-  question(6, "Priority queues", 1530, null, false, 1),
+  question(6, "Priority queues", 1530, "Why a heap", false, 1),
   question(4, "Negative edge weights", 2100, "Why Dijkstra fails"),
   // The same concept in another lecture, for the course overview.
   ...[7, 8, 9].map((n) =>
     question(n, "Dijkstra relaxation", 300, null, false, 3, otherLectureId),
   ),
 ];
+// Relaxation questions ask why, priority queue questions ask for definitions.
+for (const q of questions)
+  q.category =
+    q.topic === "Dijkstra relaxation"
+      ? "why"
+      : q.topic === "Priority queues"
+        ? "definition"
+        : "example";
 // Six learners watched the first half hour, two of them kept going.
 const spans = [
   ...[1, 2, 3, 4, 5, 6].map((n) => ({
@@ -327,6 +335,82 @@ test("the follow-up chart, heatmap and trend show what to fix and whether a fix 
   await expect(page.locator("#changes > li")).toHaveCount(1);
 });
 
+test("the headline names the hardest moment and where most viewers left", async ({
+  page,
+}) => {
+  await setUp(page);
+  await page.goto("/#insights/" + lectureId);
+  await signIn(page, "prof@example.test");
+  await expect(page.locator("#headline")).toContainText(
+    "Hardest moment: 12:00–13:00, 50% of viewers asked, mostly why.",
+  );
+  await expect(page.locator("#headline")).toContainText(
+    "Biggest drop-off: 29:00–30:00, 4 of 6 viewers.",
+  );
+  await expect(page.locator("#left > li")).toHaveCount(1);
+  await expect(page.locator("#left > li")).toContainText(
+    "29:00–30:00 4 of 6 viewers stopped watching here (67%)",
+  );
+  const player = page.locator("#insights-video");
+  await page
+    .getByRole("button", { name: "Watch where learners left at 29:00" })
+    .click();
+  await expect
+    .poll(() => player.evaluate((v) => v.currentTime))
+    .toBeGreaterThan(0);
+  await expect(page.locator("#timeline-note")).toContainText(
+    "Busiest: 12:00 (why), 25:00 (definition)",
+  );
+});
+
+test("categories filter the question views and questions asked most are listed", async ({
+  page,
+}) => {
+  await setUp(page);
+  await page.goto("/#insights/" + lectureId);
+  await signIn(page, "prof@example.test");
+  const options = page.locator("#categories .category-option");
+  await expect(options.locator(".category-name")).toHaveText([
+    "All questions",
+    "Why",
+    "Definition",
+  ]);
+  await expect(options.nth(1)).toContainText("4 learners · 6 questions");
+  await expect(page.locator("#categories-note")).toContainText(
+    "1 kind asked by fewer than 3 learners is hidden.",
+  );
+  await expect(page.locator("#asked > li")).toHaveCount(1);
+  await expect(page.locator("#asked > li")).toContainText(
+    "Why a heap Definition3 learners · mostly around 25:10",
+  );
+  await expect(page.locator("#hidden-asked")).toHaveText(
+    "3 further questions asked by fewer than 3 learners are hidden.",
+  );
+
+  await page.getByRole("button", { name: /^Why/ }).click();
+  await expect(page.getByRole("button", { name: /^Why/ })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(page.locator("#topics > li .topic")).toHaveText([
+    "Dijkstra relaxation",
+  ]);
+  await expect(page.locator("#asked > li")).toHaveText([
+    "No question has enough learners to show yet.",
+  ]);
+  await expect(page.locator("#categories-note")).toContainText(
+    "Showing only why questions.",
+  );
+  // Totals and leaving still count every question and viewer.
+  await expect(page.locator("#totals")).toContainText(
+    "10 shared questions from 6 learners out of 6 viewers.",
+  );
+  await expect(page.locator("#left > li")).toHaveCount(1);
+
+  await page.getByRole("button", { name: /^All questions/ }).click();
+  await expect(page.locator("#topics > li")).toHaveCount(2);
+});
+
 test("the course overview ranks lectures and lists concepts that come back", async ({
   page,
 }) => {
@@ -379,6 +463,52 @@ test("another professor gets no rows and a student cannot open the view", async 
   await page.goto("/#insights/" + lectureId);
   await expect(page.locator("#insights-view")).toBeHidden();
   await expect(page.locator("#library-page")).toBeVisible();
+});
+
+test("the professor dashboard sample uses bundled data and no analytics requests", async ({
+  page,
+}) => {
+  const { pulls } = await setUp(page);
+  await page.goto("/#professor");
+  await signIn(page, "prof@example.test");
+  await page.getByRole("link", { name: "Open sample dashboard" }).click();
+  await expect(page.getByText("Sample data", { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: /shortest paths with Dijkstra/i }),
+  ).toBeVisible();
+  await expect(page.locator("#headline")).toContainText("50% of viewers asked");
+  await expect(page.locator("#headline")).toContainText("9 of 24 viewers");
+  await expect(page.locator("#asked")).toContainText(
+    "Why a shorter route replaces the previous distance",
+  );
+
+  const definition = page.getByRole("button", { name: /^Definition/ });
+  await definition.press("Enter");
+  await expect(definition).toBeFocused();
+  await expect(definition).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("#topics > li .topic")).toHaveText([
+    "Priority queues",
+  ]);
+  const moment = page.getByRole("button", {
+    name: /5:00–6:00.*preview this moment/i,
+  });
+  await moment.click();
+  await expect(page.locator("#moment-preview")).toBeVisible();
+  await expect(page.locator("#preview-text")).toContainText("Definition");
+  await expect(page.getByRole("button", { name: "Log change" })).toBeHidden();
+  expect(pulls).toHaveLength(0);
+});
+
+test("a student cannot open the sample professor dashboard", async ({
+  page,
+}) => {
+  const { pulls } = await setUp(page);
+  await page.goto("/");
+  await signIn(page, "student@example.test");
+  await page.goto("/#insights/sample-shortest-paths");
+  await expect(page.locator("#library-page")).toBeVisible();
+  await expect(page.locator("#insights-view")).toBeHidden();
+  expect(pulls).toHaveLength(0);
 });
 
 test("a failed pull shows a friendly message instead of the database error", async ({

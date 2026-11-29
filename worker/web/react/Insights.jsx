@@ -1,10 +1,12 @@
 import React, { useLayoutEffect } from "react";
 import { showInsights, leaveInsights } from "../insights.js";
 import { showCourse, leaveCourse } from "../course-insights.js";
+import { sampleInsightsId } from "../data/sample-insights.js";
 import "./insights.css";
 // Preserve the chart renderer behind a component-owned mount boundary.
 // React owns the route and lifetime; the renderer owns chart descendants.
 export function Insights({ account, route }) {
+  const sample = route === "insights/" + sampleInsightsId;
   useLayoutEffect(() => {
     const course = route === "course";
     document.getElementById("course-view").hidden = !course;
@@ -24,10 +26,32 @@ export function Insights({ account, route }) {
           <a href="#professor">← Your lectures</a> ·
           <a href="#course">Course overview</a>
         </p>
+        {sample && <span className="eyebrow">Sample data</span>}
         <h1 id="insights-title">Question insights</h1>
+        {sample && (
+          <p className="insights-sample-notice">
+            Explore a fictional class of 24 learners. The numbers and questions
+            in this view are synthetic.
+          </p>
+        )}
         <p id="insights-status" role="status"></p>
         <p id="totals" className="note" hidden></p>
+        <p id="headline" className="headline" hidden></p>
         <p id="fresh" className="fresh" hidden></p>
+        <section
+          id="categories-section"
+          aria-labelledby="categories-heading"
+          hidden
+        >
+          <h2 id="categories-heading">What kind of help learners asked for</h2>
+          <div
+            id="categories"
+            className="categories"
+            role="group"
+            aria-labelledby="categories-heading"
+          ></div>
+          <p id="categories-note" className="note"></p>
+        </section>
         <section
           id="timeline-section"
           aria-labelledby="timeline-heading"
@@ -82,6 +106,7 @@ export function Insights({ account, route }) {
                   <th scope="col">Video time</th>
                   <th scope="col">Questions</th>
                   <th scope="col">Learners</th>
+                  <th scope="col">Mostly</th>
                   <th scope="col" className="viewer-col" hidden>
                     Viewers
                   </th>
@@ -94,6 +119,11 @@ export function Insights({ account, route }) {
             </table>
           </details>
         </section>
+        <section id="left-section" aria-labelledby="left-heading" hidden>
+          <h2 id="left-heading">Where students left</h2>
+          <p id="left-note" className="note"></p>
+          <ol id="left"></ol>
+        </section>
         <section id="topics-section" aria-labelledby="topics-heading" hidden>
           <h2 id="topics-heading">Most asked to explain</h2>
           <p className="note">
@@ -103,6 +133,15 @@ export function Insights({ account, route }) {
           </p>
           <ol id="topics"></ol>
           <p id="hidden-topics" className="note" hidden></p>
+        </section>
+        <section id="asked-section" aria-labelledby="asked-heading" hidden>
+          <h2 id="asked-heading">Questions asked most</h2>
+          <p className="note">
+            Generated summaries of what learners asked, ranked by the number of
+            learners, never their own wording. Follow-ups are not counted.
+          </p>
+          <ol id="asked"></ol>
+          <p id="hidden-asked" className="note" hidden></p>
         </section>
         <section id="landing-section" aria-labelledby="landing-heading" hidden>
           <h2 id="landing-heading">Which explanations didn't land</h2>
@@ -130,8 +169,8 @@ export function Insights({ account, route }) {
           <h2 id="trend-heading">Questions over time</h2>
           <p id="trend-note" className="note"></p>
           <svg id="trend-chart" viewBox="0 0 640 160" role="img"></svg>
-          <h3>Changes you made</h3>
-          <p className="note">
+          <h3 hidden={sample}>Changes you made</h3>
+          <p className="note" hidden={sample}>
             Log a re-recording or a clarification to see whether fewer learners
             asked afterwards. With a video time, only questions within two
             minutes of it are compared.
