@@ -1,7 +1,12 @@
 // Question insights view: what learners asked Lily to explain in one lecture.
 // Pulls the lecture's rows from Supabase (row-level security limits them to the
 // lecture owner and admins), then summarizes and draws them.
-import { compareChange, stuckShare, summarize } from "./insights-summary.mjs";
+import {
+  categoryLabels,
+  compareChange,
+  stuckShare,
+  summarize,
+} from "./insights-summary.mjs";
 
 export const minLearners = 3;
 const page = 1000;
@@ -72,17 +77,26 @@ function watchButton(seconds, label) {
 
 const sections = [
   "totals",
+  "headline",
   "fresh",
+  "categories-section",
   "timeline-section",
+  "left-section",
   "topics-section",
+  "asked-section",
   "landing-section",
   "heatmap-section",
   "trend-section",
 ];
 
-function clear() {
+// Empties the views drawn from the questions, keeping the video.
+function resetViews() {
   for (const id of sections) el(id).hidden = true;
   for (const id of [
+    "headline",
+    "categories",
+    "left",
+    "asked",
     "topics",
     "timeline",
     "timeline-table",
@@ -94,6 +108,10 @@ function clear() {
     "changes",
   ])
     el(id).replaceChildren();
+}
+
+function clear() {
+  resetViews();
   el("change-status").textContent = "";
   el("change-form").hidden = false;
   el("playhead").hidden = true;
@@ -210,7 +228,16 @@ function bucketText(bucket, bucketSec, normalized) {
     : `${range}: none to show`;
   if (normalized && bucket.share != null)
     text += `, ${percent(bucket.share)} of ${plural(bucket.viewers, "viewer")}`;
+  if (bucket.category) text += `, mostly ${categoryName(bucket.category)}`;
   return text;
+}
+
+const categoryName = (category) => categoryLabels[category].toLowerCase();
+
+function categoryChip(category) {
+  const chip = node("span", "category-chip", categoryLabels[category]);
+  chip.dataset.category = category;
+  return chip;
 }
 
 function showPreview(column, bucket, summary) {
@@ -219,6 +246,8 @@ function showPreview(column, bucket, summary) {
   el("preview-text").replaceChildren(
     node("strong", "", bucketText(bucket, bucketSec, summary.normalized)),
   );
+  if (bucket.category)
+    el("preview-text").append(" ", categoryChip(bucket.category));
   for (const { tag } of bucket.tags ?? [])
     el("preview-text").append(node("span", "preview-tag", tag));
   const frame = el("preview-video");
@@ -263,6 +292,7 @@ function renderTimeline(summary, scale) {
       `${clock(bucket.startSec)}–${clock(bucket.startSec + bucketSec)}`,
       bucket.questions ?? "–",
       bucket.learners ?? "–",
+      bucket.category ? categoryLabels[bucket.category] : "–",
     ];
     if (summary.normalized)
       cells.push(
@@ -296,7 +326,13 @@ function renderTimeline(summary, scale) {
         : "Counts are not yet adjusted for how many learners watched each part. ") +
     (peaks.length
       ? "Busiest: " +
-        peaks.map((b) => clock(b.startSec)).join(", ") +
+        peaks
+          .map(
+            (b) =>
+              clock(b.startSec) +
+              (b.category ? ` (${categoryName(b.category)})` : ""),
+          )
+          .join(", ") +
         ". Hover or focus a column to preview it, click to play from there."
       : "") +
     (summary.timeline.hiddenMoments
@@ -331,6 +367,182 @@ function renderRetention(summary) {
   line.append(
     svg("polyline", { points, "vector-effect": "non-scaling-stroke" }),
   );
+}
+
+// The two things a professor should look at first: the moment most viewers
+// asked about, and the moment most of them left.
+function hardestMoment(summary) {
+  const shown = summary.timeline.buckets.filter((b) => b.learners);
+  const score = (b) => (summary.normalized ? (b.share ?? 0) : b.learners);
+  return shown.sort((a, b) => score(b) - score(a))[0] ?? null;
+}
+
+function renderHeadline(summary, overall) {
+  const line = el("headline");
+  const hardest = hardestMoment(summary);
+  const { bucketSec } = summary.timeline;
+  if (hardest) {
+    const asked =
+      summary.normalized && hardest.share != null
+        ? `${percent(hardest.share)} of viewers asked`
+        : `${plural(hardest.learners, "learner")} asked`;
+    const item = node("span", "headline-item");
+    line.append(item);
+    item.append(
+      node("strong", "", "Hardest moment: "),
+      `${clock(hardest.startSec)}–${clock(hardest.startSec + bucketSec)}, ${asked}` +
+        (hardest.category ? `, mostly ${categoryName(hardest.category)}` : "") +
+        ". ",
+      watchButton(
+        hardest.startSec,
+        `Watch the hardest moment at ${clock(hardest.startSec)}`,
+      ),
+    );
+  }
+  // Leaving does not depend on the category filter.
+  const most = overall.left[0];
+  if (most) {
+    const item = node("span", "headline-item");
+    line.append(item);
+    item.append(
+      node("strong", "", "Most viewers left: "),
+      `${clock(most.startSec)}–${clock(most.startSec + overall.timeline.bucketSec)}, ` +
+        `${most.left} of ${plural(most.viewers, "viewer")}. `,
+      watchButton(
+        most.startSec,
+        `Watch where most viewers left at ${clock(most.startSec)}`,
+      ),
+    );
+  }
+  line.hidden = !hardest && !most;
+}
+
+function renderCategories(overall) {
+  const list = el("categories");
+  const chosen = current.category;
+  const most = Math.max(1, ...overall.categories.map((c) => c.learners));
+  const option = (category, label, detail, share) => {
+    const button = node("button", "category-option");
+    button.type = "button";
+    button.setAttribute("aria-pressed", String(chosen === category));
+    if (category) button.dataset.category = category;
+    button.append(
+      node("span", "category-name", label),
+      node("span", "detail", detail),
+    );
+    if (share != null) {
+      const bar = node("span", "bar");
+      bar.style.width = 100 * share + "%";
+      button.append(bar);
+    }
+    button.onclick = () => chooseCategory(category);
+    list.append(button);
+  };
+  option(null, "All questions", plural(overall.learners, "learner"));
+  for (const c of overall.categories)
+    option(
+      c.category,
+      c.label,
+      `${plural(c.learners, "learner")} · ${plural(c.questions, "question")}`,
+      c.learners / most,
+    );
+  el("categories-note").textContent = overall.categories.length
+    ? (chosen
+        ? `Showing only ${categoryName(chosen)} questions. Where students left counts every viewer. `
+        : "Choose a kind of question to show only those below. ") +
+      (overall.hiddenCategories
+        ? `${plural(overall.hiddenCategories, "kind")} asked by fewer than ${plural(minLearners, "learner")} ${overall.hiddenCategories === 1 ? "is" : "are"} hidden.`
+        : "")
+    : "No kind of question has enough learners to show yet.";
+  el("categories-section").hidden = false;
+}
+
+function chooseCategory(category) {
+  if (!current) return;
+  current.category = category;
+  render();
+}
+
+function renderLeft(summary) {
+  const list = el("left");
+  const { bucketSec } = summary.timeline;
+  for (const moment of summary.left) {
+    const item = node("li");
+    item.append(
+      node(
+        "span",
+        "moment",
+        `${clock(moment.startSec)}–${clock(moment.startSec + bucketSec)}`,
+      ),
+      " ",
+      node(
+        "span",
+        "detail",
+        `${moment.left} of ${plural(moment.viewers, "viewer")} stopped watching here (${percent(moment.share)})`,
+      ),
+      " ",
+      watchButton(
+        moment.startSec,
+        `Watch where learners left at ${clock(moment.startSec)}`,
+      ),
+    );
+    if (moment.tags.length || moment.category) {
+      const asked = node("p", "note", "Asked here: ");
+      if (moment.category) asked.append(categoryChip(moment.category), " ");
+      asked.append(moment.tags.map((t) => t.tag).join(" · "));
+      item.append(asked);
+    }
+    list.append(item);
+  }
+  if (!summary.left.length)
+    list.append(
+      node(
+        "li",
+        "note",
+        `No moment where at least ${plural(minLearners, "learner")} stopped watching.`,
+      ),
+    );
+  el("left-note").textContent =
+    "Moments where the most learners stopped watching and did not come back. " +
+    "Learners who reached the end are not counted." +
+    (summary.hiddenLeft
+      ? ` Moments where fewer than ${plural(minLearners, "learner")} left are hidden.`
+      : "");
+  el("left-section").hidden = false;
+}
+
+function renderAsked(summary) {
+  const list = el("asked");
+  const most = Math.max(1, ...summary.asked.map((a) => a.learners));
+  for (const asked of summary.asked) {
+    const item = node("li");
+    const name = node("span", "topic", asked.tag);
+    if (asked.category) name.append(" ", categoryChip(asked.category));
+    const bar = node("span", "bar");
+    bar.style.width = (100 * asked.learners) / most + "%";
+    item.append(
+      name,
+      bar,
+      node(
+        "span",
+        "detail",
+        `${plural(asked.learners, "learner")} · mostly around ${clock(asked.typicalSec)}`,
+      ),
+      " ",
+      watchButton(
+        asked.typicalSec,
+        `Watch “${asked.tag}” at ${clock(asked.typicalSec)}`,
+      ),
+    );
+    list.append(item);
+  }
+  if (!summary.asked.length)
+    list.append(node("li", "", "No question has enough learners to show yet."));
+  el("hidden-asked").hidden = !summary.hiddenAsked;
+  el("hidden-asked").textContent =
+    `${plural(summary.hiddenAsked, "further question")} asked by fewer than ` +
+    `${plural(minLearners, "learner")} ${summary.hiddenAsked === 1 ? "is" : "are"} hidden.`;
+  el("asked-section").hidden = false;
 }
 
 function renderLanding(summary) {
@@ -607,12 +819,19 @@ async function pullAll(client, table, columns, filter) {
 const optional = (promise) => promise.catch(() => null);
 
 export const questionColumns =
-  "lecture_id,learner_key,at_sec,topic,question_tag,follow_up,created_at";
+  "lecture_id,learner_key,at_sec,topic,question_tag,category,follow_up,created_at";
+// Databases without the cache_recording migration have no category column.
+const columnsWithoutCategory = questionColumns.replace(",category", "");
 export const spanColumns =
   "lecture_id,learner_key,start_sec,end_sec,created_at";
 
-export function pullQuestions(client, filter) {
-  return pullAll(client, "lecture_questions", questionColumns, filter);
+export async function pullQuestions(client, filter) {
+  try {
+    return await pullAll(client, "lecture_questions", questionColumns, filter);
+  } catch (error) {
+    if (error?.code !== "42703") throw error;
+    return pullAll(client, "lecture_questions", columnsWithoutCategory, filter);
+  }
 }
 export function pullSpans(client, filter) {
   return optional(pullAll(client, "lecture_watch_spans", spanColumns, filter));
@@ -672,12 +891,12 @@ function renderFresh(summary) {
 
 async function refreshChanges() {
   if (!current) return;
-  const { client, lectureId, rows, spans, summary } = current;
+  const { client, lectureId, viewRows, spans, summary } = current;
   const changes = await pullChanges(client, lectureId);
   if (current?.lectureId !== lectureId) return;
   current.changes = changes ?? [];
   renderTrend(summary, current.changes);
-  renderChanges(rows, spans, current.changes);
+  renderChanges(viewRows, spans, current.changes);
 }
 
 async function deleteChange(id) {
@@ -736,6 +955,47 @@ export function leaveInsights() {
   player()?.pause();
 }
 
+// Draws the lecture on screen. With a category chosen, the question views show
+// only that kind of question; totals, categories and leaving count everything.
+function render() {
+  const { overall, rows, spans, category } = current;
+  current.viewRows = category
+    ? rows.filter((row) => row.category === category)
+    : rows;
+  const summary = category
+    ? summarize(current.viewRows, minLearners, { spans })
+    : overall;
+  current.summary = summary;
+  resetViews();
+  el("totals").textContent =
+    `${plural(overall.questions, "shared question")} from ${plural(overall.learners, "learner")}` +
+    (overall.viewers
+      ? ` out of ${plural(overall.viewers, "viewer")}. `
+      : ". ") +
+    `Concepts and moments with fewer than ${plural(overall.minLearners, "learner")} are hidden.`;
+  el("totals").hidden = false;
+  renderHeadline(summary, overall);
+  renderFresh(overall);
+  if (overall.categories.length) renderCategories(overall);
+  el("timeline-scale").hidden = !summary.normalized;
+  const scale = document.querySelector(
+    'input[name="timeline-scale"]:checked',
+  ).value;
+  renderTimeline(summary, scale);
+  if (overall.normalized) renderLeft(overall);
+  renderTopics(summary);
+  renderAsked(summary);
+  renderLanding(summary);
+  renderHeatmap(summary);
+  if (current.canLogChanges) {
+    renderTrend(summary, current.changes);
+    renderChanges(current.viewRows, spans, current.changes);
+  } else if (summary.trend.starts.length) {
+    renderTrend(summary, []);
+    el("change-form").hidden = true;
+  }
+}
+
 // Loads and shows the insights of one lecture. Later calls supersede earlier ones.
 export async function showInsights(client, lectureId) {
   const id = ++loads;
@@ -772,33 +1032,16 @@ export async function showInsights(client, lectureId) {
       lectureId,
       rows,
       spans: spans ?? [],
+      overall: summary,
       summary,
       changes: changes ?? [],
+      // The changes table is missing on databases without the visualizations migration.
+      canLogChanges: Boolean(changes),
+      // A category from the filter, or null for every question.
+      category: null,
     };
     el("insights-status").textContent = "";
-    el("totals").textContent =
-      `${plural(summary.questions, "shared question")} from ${plural(summary.learners, "learner")}` +
-      (summary.viewers
-        ? ` out of ${plural(summary.viewers, "viewer")}. `
-        : ". ") +
-      `Concepts and moments with fewer than ${plural(summary.minLearners, "learner")} are hidden.`;
-    el("totals").hidden = false;
-    renderFresh(summary);
-    el("timeline-scale").hidden = !summary.normalized;
-    const scale = document.querySelector(
-      'input[name="timeline-scale"]:checked',
-    ).value;
-    renderTimeline(summary, scale);
-    renderTopics(summary);
-    renderLanding(summary);
-    renderHeatmap(summary);
-    if (changes) {
-      renderTrend(summary, current.changes);
-      renderChanges(rows, current.spans, current.changes);
-    } else if (summary.trend.starts.length) {
-      renderTrend(summary, []);
-      el("change-form").hidden = true;
-    }
+    render();
     localStorage.setItem(seenKey(lectureId), new Date().toISOString());
     await loadVideo(client, lecture.data?.video_path, id);
   } catch (error) {
