@@ -9,10 +9,11 @@ After signing in, every user is a **student**, **professor** or **admin**. On fi
 | Rule | Browser ([upload-checks.mjs](../../worker/web/upload-checks.mjs), [professor.js](../../worker/web/professor.js)) | Supabase ([migration](../../supabase/migrations/20261129120000_roles_and_lecture_library.sql)) |
 | --- | --- | --- |
 | Video is `.mp4` or `.webm` | Extension, reported type, file signature, and a test load in the browser | `video_type` check, bucket allowed MIME types |
-| Video ≤ 50 MiB | Size check | Column check, bucket file size limit |
+| Video ≤ 200 MiB | Size check | Column check, bucket file size limit |
+| Slide PDF ≤ 50 MiB | Size and PDF signature checks | Column check, slide bucket size and MIME limits |
 | Transcript is `.vtt` or `.srt` and parses | Parses it and converts SRT to WebVTT | Caption bucket allows `text/vtt` only |
 | Transcript ≤ 1 MiB | Size check before and after conversion | Column check, caption bucket file size limit |
-| Library ≤ 900 MiB | Shows usage | Reservation trigger with an advisory lock. An open draft reserves the full bucket caps (50 MiB, plus 1 MiB with a transcript) until it publishes, so no upload can pass the budget. Published lectures count the larger of declared and stored bytes. Each owner has at most one open draft |
+| Library ≤ 900 MiB | Shows usage | Reservation trigger with an advisory lock. An open draft reserves the full bucket caps (200 MiB, plus 50 MiB with slides and 1 MiB with a transcript) until it publishes, so no upload can pass the budget. Published lectures count the larger of declared and stored bytes. Each owner has at most one open draft |
 | Only professors and admins upload | Page hidden for students | Table and Storage policies |
 
 An upload reserves a `lectures` row with its declared sizes, uploads the files to paths derived from that row, then calls `publish_lecture`. That function rechecks that the caller is still a professor or admin, and compares the stored size and MIME type with the reservation. Students only see published lectures. Files can't be overwritten. If any step fails, the browser deletes the draft and its files.

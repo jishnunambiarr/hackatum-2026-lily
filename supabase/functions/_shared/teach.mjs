@@ -151,6 +151,12 @@ Use opposite bounding corners for a circle or start/end points for a stroke. Onl
 Use a mark when pointing to an existing element. If the student asks for a whiteboard, build a diagram with commands even if you also draw a mark on the slide.
 Each plan needs a diagram or a mark. Coordinate each short sentence with its visual step.`;
 
+const contextRules = ` Lecture context follows as reference data: what was said and shown up to the pause.
+Answer questions about earlier parts from it, mention the timestamps you rely on in the narration, and never claim anything said after the pause.
+The context holds the slide on screen, recent words and titles so far. If it already answers the question, answer directly. Otherwise call a tool: search_lecture to locate a topic, get_slide for a slide, get_transcript for exact words. Marks apply only to the supplied frame.`;
+// Tool rounds per question, to bound cost and waiting time.
+const maxToolRounds = 2;
+
 export async function teach(
   input,
   env,
@@ -158,6 +164,7 @@ export async function teach(
   signal,
   modeRule = "",
   onUsage,
+  context,
 ) {
   try {
     requireValue(
@@ -199,6 +206,7 @@ export async function teach(
   const teachingPrompt = [
     prompt,
     modeRule,
+    context ? contextRules : "",
     onUsage ? "Classify this turn in usage with category and helpLevel." : "",
   ]
     .filter(Boolean)
@@ -238,9 +246,13 @@ export async function teach(
             recent: input.history,
           }),
         },
+        ...(context
+          ? [{ type: "text", text: "Lecture context:\n" + context.text }]
+          : []),
       ],
     },
   ];
+  let toolRounds = 0;
   for (let attempt = 0; attempt < 2; attempt++) {
     let choice;
     try {
@@ -258,6 +270,12 @@ export async function teach(
             max_completion_tokens: 2400,
             response_format: responseFormat,
             messages,
+            ...(context?.tools
+              ? {
+                  tools: context.tools,
+                  tool_choice: toolRounds < maxToolRounds ? "auto" : "none",
+                }
+              : {}),
           }),
         },
       );
@@ -274,6 +292,26 @@ export async function teach(
         { error: "Could not reach the tutoring model. Please try again." },
         { status: 502 },
       );
+    }
+
+    const calls = choice?.message?.tool_calls;
+    if (calls?.length && context?.run && toolRounds < maxToolRounds) {
+      messages.push(choice.message);
+      for (const call of calls) {
+        let args = {};
+        try {
+          args = JSON.parse(call.function.arguments);
+        } catch {}
+        messages.push({
+          role: "tool",
+          tool_call_id: call.id,
+          content: context.run(call.function.name, args),
+        });
+      }
+      toolRounds++;
+      // Reading the lecture does not use up an answer attempt.
+      attempt--;
+      continue;
     }
 
     if (choice?.message?.refusal || choice?.finish_reason === "content_filter")
@@ -315,7 +353,11 @@ export async function teach(
           helpLevel: usage.helpLevel,
           summary: null,
         });
-      return Response.json({ model, plan });
+      return Response.json({
+        model,
+        plan,
+        ...(context ? { citations: context.citations } : {}),
+      });
     } catch (error) {
       if (signal?.aborted) break;
       const detail =

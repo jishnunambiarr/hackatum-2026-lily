@@ -72,9 +72,9 @@ test(
       .from("lectures")
       .upload(
         draft.video_path,
-        new Blob([new Uint8Array(50 * MiB + 1)], { type: "video/webm" }),
+        new Blob([new Uint8Array(200 * MiB + 1)], { type: "video/webm" }),
       );
-    assert.ok(video.error, "a video over 50 MiB is refused while uploading");
+    assert.ok(video.error, "a video over 200 MiB is refused while uploading");
 
     const before = (await client.rpc("lecture_storage_usage")).data[0].used;
     const larger = await client.storage

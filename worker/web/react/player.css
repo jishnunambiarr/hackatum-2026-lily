@@ -1,0 +1,258 @@
+/* Lecture player. The stage styles (#stage, #video, #ink) live in style.css. */
+.player {
+  display: grid;
+  gap: 18px;
+  align-items: start;
+}
+.player-main {
+  min-width: 0;
+  display: grid;
+  gap: 10px;
+}
+#video {
+  cursor: pointer;
+}
+.demo-badge {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.scrubber {
+  position: relative;
+  height: 22px;
+}
+.scrubber-track {
+  position: absolute;
+  inset: 8px 0;
+  border-radius: 99px;
+  background: var(--line);
+  overflow: hidden;
+}
+.scrubber-chapter {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  /* The gap between chapters. */
+  border-right: 2px solid var(--app-bg);
+  background: #3a3d4e;
+}
+.scrubber-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--accent);
+  opacity: 0.85;
+}
+.scrubber input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.scrubber:focus-within .scrubber-track {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.scrubber-tip {
+  position: absolute;
+  bottom: 26px;
+  transform: translateX(-50%);
+  max-width: 70%;
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+
+.player-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.player-controls button,
+.player-controls select {
+  display: inline-grid;
+  place-items: center;
+  min-width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+}
+.player-controls button:hover,
+.player-controls select:hover {
+  background: var(--panel);
+}
+.player-controls select {
+  width: 72px;
+  text-align: center;
+}
+.player-controls .play {
+  background: var(--accent);
+  color: #15161c;
+}
+.player-controls .play:hover {
+  background: var(--accent);
+  filter: brightness(1.08);
+}
+.player-controls button[aria-pressed="true"] {
+  color: var(--accent);
+}
+.player-time {
+  margin-right: auto;
+  padding-left: 6px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+
+.now-card {
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+}
+.now-card small {
+  display: block;
+  color: var(--accent);
+}
+.now-card p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.player-panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  max-height: 560px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+  overflow: hidden;
+}
+.player-tabs {
+  display: flex;
+  border-bottom: 1px solid var(--line);
+}
+.player-tabs button {
+  flex: 1;
+  padding: 12px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 14px;
+}
+.player-tabs button[aria-selected="true"] {
+  border-bottom-color: var(--accent);
+  color: inherit;
+}
+.player-search {
+  margin: 10px 10px 0;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--app-bg);
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+}
+.player-list {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 8px;
+  overflow: auto;
+  list-style: none;
+}
+.player-list button {
+  display: grid;
+  grid-template-columns: 52px 1fr;
+  gap: 8px;
+  width: 100%;
+  padding: 10px 8px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+}
+.player-list button:hover {
+  background: var(--app-bg);
+}
+.player-list button[aria-current="true"] {
+  background: #2c2a47;
+}
+.player-list time {
+  color: var(--accent);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.player-list strong,
+.player-list em,
+.player-list small {
+  display: block;
+}
+.player-list em {
+  color: var(--muted);
+  font-size: 13px;
+  font-style: normal;
+}
+.player-list small {
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.player-slides {
+  padding: 10px;
+  overflow: auto;
+}
+.player-slides canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 8px;
+  background: #fff;
+}
+.slide-pages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+.slide-pages button {
+  min-width: 32px;
+  height: 32px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+}
+.slide-pages button[aria-current="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+@media (min-width: 1200px) {
+  .player.with-panel {
+    grid-template-columns: minmax(0, 1fr) 360px;
+  }
+}

@@ -159,7 +159,7 @@ export function createTutor(getTarget, ui) {
     }
     if (!sharing) {
       sharing = window.confirm(
-        "Share the current lecture frame or worksheet with your marks, linked lecture context, your question, the diagram and recent dialogue with OpenAI? When voice is available, Lily’s narration is also shared with ElevenLabs for playback.",
+        "Share the current lecture frame or worksheet with your marks, the lecture transcript and slide text up to this moment, your question, the diagram and recent dialogue with OpenAI? When voice is available, Lily’s narration is also shared with ElevenLabs for playback.",
       );
       if (!sharing) return;
     }
@@ -198,17 +198,21 @@ export function createTutor(getTarget, ui) {
         signal: controller.signal,
         body: JSON.stringify({
           authorized: sharing,
-          ...(stage.snapshot
+          context: stage.snapshot
             ? {
-                context: {
-                  id: stage.id,
-                  kind: stage.kind,
-                  course: stage.courseTitle,
-                  example: stage.example,
-                  lectures: stage.lectures,
-                },
+                id: stage.id,
+                kind: stage.kind,
+                course: stage.courseTitle,
+                example: stage.example,
+                lectures: stage.lectures,
               }
-            : {}),
+            : stage.lectureId
+              ? {
+                  kind: "lecture",
+                  id: stage.lectureId,
+                  atSec: Math.round(video.currentTime * 10) / 10,
+                }
+              : undefined,
           whiteboard,
           voice: "elevenlabs",
           question,
@@ -221,6 +225,13 @@ export function createTutor(getTarget, ui) {
       if (id !== turn) return;
       if (!response.ok) throw Error(result.error);
       remember("Student: " + question);
+      if (result.citations?.length)
+        ui.message(
+          "Looking at " +
+            result.citations
+              .map((c) => c.label + (c.page ? ` (slide ${c.page})` : ""))
+              .join(", "),
+        );
       present(result.plan, result.voiceGrants, id, whiteboard);
     } catch (error) {
       if (id === turn) {

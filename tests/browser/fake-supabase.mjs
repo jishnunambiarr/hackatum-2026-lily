@@ -41,6 +41,7 @@ export async function fakeSupabase(page, { users, usedBytes = 0 }) {
     })),
     lectures: [],
     objects: new Map(),
+    cues: new Map(),
     // Buckets whose next remove() call fails, to exercise retries.
     failRemovals: new Set(),
     calls: [],
@@ -60,8 +61,10 @@ export async function fakeSupabase(page, { users, usedBytes = 0 }) {
       (sum, l) =>
         sum +
         (l.published_at
-          ? l.video_bytes + (l.transcript_bytes ?? 0)
-          : 50 * MiB + (l.transcript_bytes ? MiB : 0)),
+          ? l.video_bytes + (l.transcript_bytes ?? 0) + (l.slides_bytes ?? 0)
+          : 200 * MiB +
+            (l.slides_bytes ? 50 * MiB : 0) +
+            (l.transcript_bytes ? MiB : 0)),
       0,
     );
 
@@ -173,6 +176,23 @@ export async function fakeSupabase(page, { users, usedBytes = 0 }) {
       item.published_at = new Date().toISOString();
       return reply(200, item);
     }
+    if (path === "/functions/v1/ingest") {
+      const { lectureId } = request.postDataJSON();
+      const item = state.lectures.find((l) => l.id === lectureId);
+      item.lecture_ingestions = { status: "ready", error: null };
+      state.cues.set(lectureId, [
+        { start_sec: 0, end_sec: 1, body: "Vectors have direction" },
+        { start_sec: 1, end_sec: 2, body: "and length" },
+      ]);
+      return reply(200, { status: "ready" });
+    }
+    if (path === "/rest/v1/lecture_cues")
+      return reply(
+        200,
+        state.cues.get(
+          url.searchParams.get("lecture_id")?.replace("eq.", ""),
+        ) ?? [],
+      );
     if (path === "/rest/v1/lectures") {
       const id = url.searchParams.get("id")?.replace("eq.", "");
       const owner = url.searchParams.get("owner")?.replace("eq.", "");
@@ -198,14 +218,21 @@ export async function fakeSupabase(page, { users, usedBytes = 0 }) {
         const input = request.postDataJSON();
         if (
           !["video/mp4", "video/webm"].includes(input.video_type) ||
-          input.video_bytes > 50 * MiB ||
+          input.video_bytes > 200 * MiB ||
+          (input.slides_bytes ?? 0) > 50 * MiB ||
           (input.transcript_bytes ?? 0) > MiB
         )
           return fail(400, "violates check constraint", "23514");
-        if (used() + 50 * MiB + (input.transcript_bytes ? MiB : 0) > 900 * MiB)
+        if (
+          used() +
+            (input.slides_bytes ? 50 * MiB : 0) +
+            200 * MiB +
+            (input.transcript_bytes ? MiB : 0) >
+          900 * MiB
+        )
           return fail(
             400,
-            "The lecture library is full. Each upload needs 50 MB free while it uploads. Delete a lecture to make room.",
+            "The lecture library is full. Delete a lecture to make room.",
           );
         const lectureId =
           "00000000-0000-4000-9000-" +
@@ -237,7 +264,7 @@ export async function fakeSupabase(page, { users, usedBytes = 0 }) {
     }
 
     const storage =
-      /^\/storage\/v1\/object\/(sign\/)?(lectures|lecture-captions)\/?(.*)$/.exec(
+      /^\/storage\/v1\/object\/(sign\/)?(lectures|lecture-captions|lecture-slides)\/?(.*)$/.exec(
         path,
       );
     if (storage) {

@@ -2,3 +2,9 @@ project_id = "lily"
 
 [functions.teach]
 verify_jwt = true
+
+[functions.ingest]
+verify_jwt = true
+
+[storage]
+file_size_limit = "200MiB"

@@ -1,6 +1,7 @@
 import { resolveMode } from "../_shared/modes.mjs";
 import { recordUsage } from "../_shared/usage.mjs";
 import { teach } from "../_shared/teach.mjs";
+import { buildContext } from "../_shared/context.mjs";
 import { createNarration } from "./narration.mjs";
 
 const maxBodyBytes = 2_500_000;
@@ -89,6 +90,15 @@ export function createTeachHandler(env, fetchUpstream = fetch) {
 
           return row;
         },
+        async lecture(id) {
+          const url = new URL("/rest/v1/lectures", env.SUPABASE_URL);
+          url.search = new URLSearchParams({ id: "eq." + id, select: "id" });
+          const response = await fetchUpstream(url, {
+            headers: { authorization, apikey },
+            signal: AbortSignal.timeout(8000),
+          });
+          return response.ok && (await response.json()).length === 1;
+        },
         async record(body) {
           const key = env.SUPABASE_SERVICE_ROLE_KEY;
           if (!key) throw Error("Missing service key");
@@ -116,18 +126,33 @@ export function createTeachHandler(env, fetchUpstream = fetch) {
           return error(422, "Could not open the assignment for tutoring.");
         }
       }
+      const signal = AbortSignal.any([
+        request.signal,
+        AbortSignal.timeout(55000),
+      ]);
+      // Read with the student's token, so row-level security decides access.
+      const context =
+        policy.mode === "explain"
+          ? await buildContext(input, {
+              supabaseUrl: env.SUPABASE_URL,
+              headers: { authorization, apikey },
+              fetchImpl: fetchUpstream,
+              signal,
+            })
+          : null;
       let usage;
       result = await teach(
         input,
         env,
         fetchUpstream,
-        AbortSignal.any([request.signal, AbortSignal.timeout(55000)]),
+        signal,
         policy.rule,
         policy.mode === "explain"
           ? undefined
           : (value) => {
               usage = value;
             },
+        context,
       );
       if (result.ok && usage)
         await recordUsage(db, {

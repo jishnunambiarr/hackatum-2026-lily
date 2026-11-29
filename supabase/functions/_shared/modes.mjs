@@ -7,6 +7,12 @@ const rules = {
 export async function resolveMode(db, context) {
   if (!context?.id) return { mode: "explain", rule: rules.explain };
   const assignment = await db.assignment(context.id);
+  if (
+    !assignment &&
+    context.kind === "lecture" &&
+    (await db.lecture(context.id))
+  )
+    return { mode: "explain", rule: rules.explain };
   if (assignment?.kind !== "exam" && assignment?.kind !== "assignment")
     throw Error("Assignment unavailable");
   const mode = assignment.kind === "exam" ? "exam" : "study";

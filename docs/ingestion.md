@@ -2,6 +2,39 @@
 
 **Priority: very high.** Shapes and SQL are in [contracts](contracts.md) (K6–K8). Order of work is in the [plan](plan.md).
 
+## As built (replaces the upload and sync design below)
+
+- Professors upload a video up to 200 MB and an optional slide PDF up to 50 MB. There is no transcript upload.
+- After publishing, the `ingest` Edge Function transcribes the video with ElevenLabs Scribe from a signed URL. Saved cues are reused on retry.
+- Sync is text based: the transcript is cut into windows of about half the average time per slide (15 to 60 s), one small OpenAI model call assigns each window a slide, title and summary, and equal neighbours merge into segments. No video frames are sampled.
+- Slide text is read in the professor's browser with PDF.js. Slide images are not sent to the model.
+- At question time `teach` adds cues, outline and slide text up to the paused position.
+
+Deploy, in order:
+
+```sh
+supabase db push
+supabase secrets set ELEVENLABS_API_KEY=... OPENAI_API_KEY=...
+supabase functions deploy ingest --use-api
+supabase functions deploy teach --use-api
+```
+
+Then redeploy the website. `LILY_SYNC_MODEL` (default `gpt-5.4-nano`) and `ELEVENLABS_STT_MODEL_ID` (default `scribe_v2`) are optional.
+
+## How Lily reads a lecture
+
+`_shared/timeline.mjs` indexes segments, cues and slides in arrays sorted by start time, so the player and the tutor look up any moment by binary search. A warm `teach` instance keeps the last 20 lectures and rechecks access with one small request per question.
+
+Every question carries a small base packet, in this order: the slide on screen, the words in the asked range (the last 90 s by default), then titles and summaries so far. When that is not enough, Lily can call up to two rounds of tools:
+
+| Tool | Returns |
+| --- | --- |
+| `search_lecture(query)` | Best matching earlier segments with quotes, by word matching |
+| `get_slide(page)` | A slide's text and when it was on screen |
+| `get_transcript(from_sec, to_sec)` | Exact words, at most 4,000 characters |
+
+Speech counts only once its cue has finished, and a segment's title and summary only once the segment has ended. What the tools read is listed as the answer's sources. Tool rounds apply to the hosted function only.
+
 ## The idea: one timeline per lecture
 
 Do the heavy work once at upload. At question time, only look things up.

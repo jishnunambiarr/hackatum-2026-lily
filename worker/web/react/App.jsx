@@ -16,7 +16,12 @@ import { CourseWorkspace } from "./CourseWorkspace.jsx";
 import { Account } from "./Account.jsx";
 import { useAccount, IconControl, Status } from "./ui.jsx";
 import { identity, can } from "../store.js";
-import { loadCatalog, openRemoteLecture } from "../data/lectures.js";
+import {
+  loadCatalog,
+  loadTimeline,
+  openRemoteLecture,
+} from "../data/lectures.js";
+import { LecturePlayer } from "./LecturePlayer.jsx";
 import { Professor, Admin } from "./Management.jsx";
 import { Insights } from "./Insights.jsx";
 import { Chat } from "./Chat.jsx";
@@ -453,12 +458,31 @@ export function App() {
 function Lecture({ lecture, account, setStage }) {
   const video = useRef(null),
     ink = useRef(null);
-  const [status, setStatus] = useState("");
+  const [status, setStatus] = useState(""),
+    [contents, setContents] = useState(null);
+  useEffect(() => {
+    let active = true;
+    setContents(null);
+    // The recording plays even when the timeline is missing or still processing.
+    if (lecture.remote)
+      loadTimeline(account, lecture.id).then(
+        (loaded) => active && setContents(loaded),
+        () => {},
+      );
+    return () => {
+      active = false;
+    };
+  }, [lecture.id, account.user?.id]);
   useEffect(() => {
     let active = true,
       captionUrl;
     const player = video.current,
-      stage = { video: player, ink: ink.current };
+      stage = {
+        video: player,
+        ink: ink.current,
+        // Only hosted lectures have a transcript and slide timeline.
+        lectureId: lecture.remote ? lecture.id : null,
+      };
     setStage(stage);
     setStatus("");
     async function open() {
@@ -517,31 +541,18 @@ function Lecture({ lecture, account, setStage }) {
           {lecture.duration ? " · " + lecture.duration : ""}
         </p>
       </div>
-      <div id="stage">
-        <video
-          ref={video}
-          id="video"
-          controls
-          playsInline
-          controlsList="nofullscreen"
-          disablePictureInPicture
-          hidden={!lecture.source && !lecture.remote}
-          aria-label="Lecture video"
-          onError={() =>
-            setStatus(
-              "This recording could not be played. Try another browser or recording.",
-            )
-          }
-        />
-        <canvas ref={ink} id="ink" aria-hidden="true" />
-        {!lecture.source && !lecture.remote && (
-          <div id="empty">
-            <img src={lecture.poster} alt="" />
-            <Badge color="gray">Demo lecture</Badge>
-            <h2>Recording coming soon</h2>
-          </div>
-        )}
-      </div>
+      <LecturePlayer
+        videoRef={video}
+        inkRef={ink}
+        lecture={lecture}
+        timeline={contents?.timeline}
+        slides={contents?.slides}
+        onError={() =>
+          setStatus(
+            "This recording could not be played. Try another browser or recording.",
+          )
+        }
+      />
       <Status id="media-status">{status}</Status>
     </section>
   );

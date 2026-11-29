@@ -2,13 +2,17 @@
 // get plain objects back; they never call fetch or Supabase directly.
 import {
   UploadError,
+  checkSlides,
   checkVideo,
+  cuesToVtt,
   formatBytes,
-  readTranscript,
 } from "../upload-checks.mjs";
+import { processLecture } from "../ingest/process.js";
+import { createTimeline } from "../../../supabase/functions/_shared/timeline.mjs";
 
 const videoBucket = "lectures";
 const captionBucket = "lecture-captions";
+const slideBucket = "lecture-slides";
 
 async function publishedLectures(state) {
   if (state.mode === "local") {
@@ -77,13 +81,71 @@ export async function openRemoteLecture(state, lecture) {
   ]);
   if (signed.error || captions?.error)
     throw new Error("Could not open this recording.");
-  return { source: signed.data.signedUrl, captions: captions?.data ?? null };
+  return {
+    source: signed.data.signedUrl,
+    captions: captions?.data ?? (await generatedCaptions(state, lecture.id)),
+  };
+}
+
+// The API returns at most 1,000 rows per request.
+async function allCues(state, id) {
+  const cues = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await state.client
+      .from("lecture_cues")
+      .select("start_sec,end_sec,body")
+      .eq("lecture_id", id)
+      .order("start_sec")
+      .range(from, from + 999);
+    if (error) throw error;
+    cues.push(...data);
+    if (data.length < 1000) return cues;
+  }
+}
+
+// The player's chapters, transcript and slide file. Null until ingested.
+export async function loadTimeline(state, id) {
+  const rows = (table, columns, order) =>
+    state.client.from(table).select(columns).eq("lecture_id", id).order(order);
+  const [cues, segments, lecture] = await Promise.all([
+    allCues(state, id),
+    rows(
+      "lecture_segments",
+      "seq,start_sec,end_sec,slide_page,title,summary",
+      "seq",
+    ),
+    state.client.from("lectures").select("slides_path").eq("id", id).single(),
+  ]);
+  if (segments.error) throw segments.error;
+  if (!cues.length && !segments.data.length) return null;
+  const path = lecture.data?.slides_path;
+  const file = path
+    ? await state.client.storage.from(slideBucket).download(path)
+    : null;
+  return {
+    timeline: createTimeline({ cues, segments: segments.data }),
+    slides: file?.data ?? null,
+  };
+}
+
+// Captions are optional: the recording plays while they are missing.
+async function generatedCaptions(state, id) {
+  try {
+    const cues = await allCues(state, id);
+    return cues.length
+      ? new Blob([cuesToVtt(cues)], { type: "text/vtt" })
+      : null;
+  } catch {
+    return null;
+  }
 }
 
 export async function listMyLectures(state) {
   const { data, error } = await state.client
     .from("lectures")
-    .select("id,title,published_at,video_bytes,transcript_bytes")
+    .select(
+      "id,title,published_at,video_bytes,transcript_bytes,slides_bytes,lecture_ingestions(status,error)",
+    )
     .eq("owner", state.user.id)
     .order("created_at", { ascending: false });
   if (error) throw error;
@@ -98,7 +160,7 @@ export async function storageUsage(state) {
 export async function deleteLecture(client, id) {
   const { data, error } = await client
     .from("lectures")
-    .select("video_path,transcript_path")
+    .select("video_path,transcript_path,slides_path")
     .eq("id", id)
     .single();
   if (error) return "Could not delete the lecture. Try again.";
@@ -108,6 +170,8 @@ export async function deleteLecture(client, id) {
     removals.push(
       client.storage.from(captionBucket).remove([data.transcript_path]),
     );
+  if (data.slides_path)
+    removals.push(client.storage.from(slideBucket).remove([data.slides_path]));
   const removed = await Promise.all(removals);
   // Keep the row until both removals succeed: the Storage delete policy
   // needs it to authorize a retry, and its files still count against quota.
@@ -152,24 +216,27 @@ function databaseMessage(error) {
   return error.message || "The upload was refused. Try again.";
 }
 
-// Reserve, upload, publish. Reports progress through say(text). Throws an
-// UploadError with a message for the professor; cleans up a failed draft.
-export async function uploadLecture(client, { title, video, transcript }, say) {
+// Reserve, upload, publish, then generate the transcript and slide timeline.
+// Throws an UploadError with a message for the professor and cleans up a failed
+// draft. A processing failure keeps the published lecture and returns a warning.
+export async function uploadLecture(client, { title, video, slides }, say) {
   let draft = null;
+  let published = null;
   try {
     say("Checking the video…");
     const { type } = await checkVideo(video);
     await playsHere(video);
-    const captions = transcript ? await readTranscript(transcript) : null;
+    if (slides) await checkSlides(slides);
     const reserved = await client
       .from("lectures")
       .insert({
         title,
         video_type: type,
         video_bytes: video.size,
-        transcript_bytes: captions?.size ?? null,
+        // Omitted without slides, so uploads work before the migration too.
+        ...(slides ? { slides_bytes: slides.size } : {}),
       })
-      .select("id,video_path,transcript_path")
+      .select(slides ? "id,video_path,slides_path" : "id,video_path")
       .single();
     if (reserved.error) throw new UploadError(databaseMessage(reserved.error));
     draft = reserved.data;
@@ -183,20 +250,22 @@ export async function uploadLecture(client, { title, video, transcript }, say) {
       throw new UploadError(
         "Storage refused the video: " + stored.error.message,
       );
-    if (captions) {
-      say("Uploading the transcript…");
-      const storedCaptions = await client.storage
-        .from(captionBucket)
-        .upload(draft.transcript_path, captions, { contentType: "text/vtt" });
-      if (storedCaptions.error)
+    if (slides) {
+      say("Uploading the slides…");
+      const storedSlides = await client.storage
+        .from(slideBucket)
+        .upload(
+          draft.slides_path,
+          slides.slice(0, slides.size, "application/pdf"),
+        );
+      if (storedSlides.error)
         throw new UploadError(
-          "Storage refused the transcript: " + storedCaptions.error.message,
+          "Storage refused the slides: " + storedSlides.error.message,
         );
     }
-    const published = await client.rpc("publish_lecture", {
-      lecture: draft.id,
-    });
-    if (published.error) throw new UploadError(published.error.message);
+    const result = await client.rpc("publish_lecture", { lecture: draft.id });
+    if (result.error) throw new UploadError(result.error.message);
+    published = draft.id;
     draft = null;
   } catch (error) {
     throw error instanceof UploadError
@@ -206,5 +275,11 @@ export async function uploadLecture(client, { title, video, transcript }, say) {
         );
   } finally {
     if (draft) await deleteLecture(client, draft.id);
+  }
+  try {
+    await processLecture(client, published, say);
+    return { warning: null };
+  } catch (error) {
+    return { warning: error.message };
   }
 }
