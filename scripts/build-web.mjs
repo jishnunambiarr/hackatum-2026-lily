@@ -1,20 +1,23 @@
-import { cp, mkdir, writeFile } from "node:fs/promises";
+import { cp, writeFile } from "node:fs/promises";
+import { build } from "vite";
 import { readSupabaseConfig } from "../worker/studio-config.mjs";
-
 const root = new URL("../", import.meta.url);
 const dist = new URL("dist/", root);
-const auth = readSupabaseConfig(process.env);
-if (auth && !new URL(auth.url).hostname.endsWith(".supabase.co")) {
+// The Node server supplies its own public configuration at runtime.
+const auth = process.argv.includes("--local")
+  ? null
+  : readSupabaseConfig(process.env);
+if (auth && !new URL(auth.url).hostname.endsWith(".supabase.co"))
   throw new Error(
     "Use the Supabase project’s *.supabase.co URL for the Vercel build.",
   );
-}
-
-await cp(new URL("worker/web/", root), dist, { recursive: true });
-await mkdir(new URL("vendor/", dist), { recursive: true });
+await build();
+await cp(new URL("worker/web/images/", root), new URL("images/", dist), {
+  recursive: true,
+});
 await cp(
-  new URL("node_modules/@supabase/supabase-js/dist/umd/supabase.js", root),
-  new URL("vendor/supabase.js", dist),
+  new URL("worker/web/catalog.json", root),
+  new URL("catalog.json", dist),
 );
 await writeFile(
   new URL("studio-config.json", dist),

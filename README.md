@@ -4,7 +4,7 @@ Lily is a browser-based tutor for recorded university lectures. An instructor ad
 
 ## Run locally
 
-Use Node.js 22.9 or newer and run `npm ci`. Copy [.env.example](.env.example) to `.env` at the repository root and set `OPENAI_API_KEY` to your own OpenAI API key. Set `LILY_MODEL_ID` if you use a different vision-capable chat completions model with JSON output support. Restart the server after changing the file.
+Use Node.js 22.12 or newer and run `npm ci`. Copy [.env.example](.env.example) to `.env` at the repository root and set `OPENAI_API_KEY` to your own OpenAI API key. Set `LILY_MODEL_ID` if you use a different vision-capable chat completions model with JSON output support. Restart the server after changing the file.
 
 ```sh
 npm start
@@ -74,3 +74,7 @@ npm run test:browser
 ```
 
 Automated tests use a synthetic video and a fixture teaching plan. See the [contribution workflow](CONTRIBUTING.md), [feature spec](docs/specs/live-whiteboard-drawing.md), [architecture decision](docs/decisions/003-live-drawing-playback.md) and [upstream attribution](LILY_CHANGES.md).
+
+## Frontend development
+
+The interface uses React, Vite, Radix Themes and Lucide icons. Components live in `worker/web/react/`, with API access in `worker/web/data/` and authentication in `worker/web/services/`. `npm start` builds the frontend before starting the local server; restart it after UI edits. Hosted builds publish `dist/` through Vercel. The existing canvas and narration helpers remain in use; tldraw is deferred. See the [interface spec](docs/specs/react-interface.md).

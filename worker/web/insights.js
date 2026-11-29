@@ -682,10 +682,12 @@ async function refreshChanges() {
 
 async function deleteChange(id) {
   if (!current) return;
+  const generation = loads;
   const { error } = await current.client
     .from("lecture_changes")
     .delete()
     .eq("id", id);
+  if (generation !== loads) return;
   el("change-status").textContent = error
     ? "Could not delete the change. Try again."
     : "Change deleted.";
@@ -708,11 +710,13 @@ function mountChangeForm() {
       el("change-status").textContent = "Write the video time as m:ss.";
       return;
     }
+    const generation = loads;
     const { error } = await current.client.from("lecture_changes").insert({
       lecture_id: current.lectureId,
       note: el("change-note").value.trim(),
       at_sec: atSec,
     });
+    if (generation !== loads) return;
     el("change-status").textContent = error
       ? "Could not log the change. Try again."
       : "Change logged.";

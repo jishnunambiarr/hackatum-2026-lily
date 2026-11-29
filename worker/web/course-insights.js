@@ -141,3 +141,8 @@ export async function showCourse(client, ownerId) {
         "Could not load the course overview. Refresh to try again.";
   }
 }
+
+// Invalidate pending requests when the React route unmounts.
+export function leaveCourse() {
+  loads++;
+}
