@@ -12,7 +12,7 @@ let board = { nodes: [], arrows: [] },
   history = [];
 
 let teachingTarget = null;
-connectAuth((target, identityChanged) => {
+function updateTeachingTarget(target, identityChanged) {
   teachingTarget = target;
   if (identityChanged) {
     reset();
@@ -20,7 +20,37 @@ connectAuth((target, identityChanged) => {
     el("question").value = "";
   }
   enableAsk();
-});
+}
+async function startStudio() {
+  try {
+    const response = await fetch("/studio-config.json");
+    if (!response.ok) throw new Error();
+    const { auth, localLibrary } = await response.json();
+    if (localLibrary) {
+      el("local-library").hidden = false;
+      loadLibrary();
+    }
+    if (auth) {
+      await connectAuth(auth, updateTeachingTarget);
+    } else if (localLibrary) {
+      updateTeachingTarget(
+        {
+          url: "/teach",
+          headers: { "x-lily-client": "lecture-web" },
+        },
+        false,
+      );
+    } else {
+      el("account").hidden = false;
+      el("account-status").textContent =
+        "Tutoring is unavailable until Supabase is configured.";
+    }
+  } catch {
+    el("account").hidden = false;
+    el("account-status").textContent =
+      "Could not load studio settings. Refresh to retry.";
+  }
+}
 function enableAsk() {
   el("ask").disabled =
     !teachingTarget ||
@@ -87,7 +117,6 @@ async function loadLibrary() {
       "Could not load the library. Refresh to retry.";
   }
 }
-loadLibrary();
 library.onchange = () => {
   if (library.value)
     openLecture("/lectures/" + library.value, library.selectedOptions[0].text);
@@ -395,3 +424,5 @@ el("ask").onclick = async () => {
       error.message || "Could not explain this frame. Try again.";
   }
 };
+
+startStudio();

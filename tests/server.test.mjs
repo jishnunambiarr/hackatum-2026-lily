@@ -111,10 +111,10 @@ test("Supabase configuration exposes only public settings and disables the local
   await once(server, "listening");
   t.after(() => new Promise((resolve) => server.close(resolve)));
   const base = "http://127.0.0.1:" + server.address().port;
-  const config = await fetch(base + "/auth/config");
+  const config = await fetch(base + "/studio-config.json");
   assert.deepEqual(await config.json(), {
-    url: "https://lily-test.supabase.co",
-    key: "sb_publishable_test",
+    auth: { url: "https://lily-test.supabase.co", key: "sb_publishable_test" },
+    localLibrary: true,
   });
   assert.match(
     config.headers.get("content-security-policy"),

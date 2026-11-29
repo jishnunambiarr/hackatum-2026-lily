@@ -12,19 +12,8 @@ function loadClient() {
   });
 }
 
-export async function connectAuth(onChange) {
+export async function connectAuth(config, onChange) {
   try {
-    const response = await fetch("/auth/config");
-    if (!response.ok) throw new Error();
-    const config = await response.json();
-    if (!config) {
-      onChange(
-        { url: "/teach", headers: { "x-lily-client": "lecture-web" } },
-        false,
-      );
-      return;
-    }
-
     account.hidden = false;
     status.textContent = "Checking your account…";
     await loadClient();

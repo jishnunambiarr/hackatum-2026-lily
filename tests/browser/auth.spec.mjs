@@ -17,7 +17,7 @@ const authHeaders = {
   "access-control-allow-methods": "POST, OPTIONS",
 };
 
-test("sign in, restore the session, ask through Supabase and sign out", async ({
+test("hosted build supports sign-in, session restoration, tutoring and sign-out", async ({
   page,
 }) => {
   let submissions = 0;
@@ -77,7 +77,23 @@ test("sign in, restore the session, ask through Supabase and sign out", async ({
   await page.addInitScript(() =>
     Object.defineProperty(window, "speechSynthesis", { value: undefined }),
   );
-  await page.goto("/");
+  const libraryRequests = [];
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname.startsWith("/lectures"))
+      libraryRequests.push(request.url());
+  });
+  const pageResponse = await page.goto("/");
+  expect(pageResponse.headers()["content-security-policy"]).toContain(
+    "https://*.supabase.co",
+  );
+  const config = await page.request.get("/studio-config.json");
+  expect(await config.json()).toEqual({
+    auth: { url: supabase, key: "sb_publishable_test" },
+    localLibrary: false,
+  });
+  await expect(
+    page.getByRole("navigation", { name: "Lecture library" }),
+  ).toBeHidden();
   const ask = page.getByRole("button", { name: "Ask Lily" });
   await page.locator("#file").setInputFiles(clip);
   await page.locator("#grant").check();
