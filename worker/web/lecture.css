@@ -940,3 +940,91 @@ td {
 #narration-status {
   color: var(--muted);
 }
+
+/* Question insights. Everything is scoped to the view and uses the theme tokens. */
+#insights-view h2 {
+  margin: 28px 0 4px;
+}
+#insights-view .note,
+#insights-view #totals {
+  color: var(--muted);
+  font-size: 14px;
+}
+#insights-view a {
+  color: var(--violet);
+}
+#topics {
+  padding-left: 1.6em;
+}
+#topics li {
+  margin: 12px 0;
+}
+#topics .topic {
+  display: block;
+  font-weight: 600;
+}
+#topics .bar {
+  display: block;
+  height: 10px;
+  min-width: 4px;
+  margin: 4px 0;
+  border-radius: 0 4px 4px 0;
+  background: var(--violet);
+}
+#topics .detail {
+  font-size: 14px;
+  color: var(--muted);
+}
+#topics .tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+#topics .tags li {
+  margin: 0;
+  padding: 2px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel);
+  font-size: 13px;
+}
+#timeline {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 140px;
+  border-bottom: 1px solid var(--line);
+}
+#timeline .column {
+  flex: 1;
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+}
+#timeline .column:hover {
+  background: var(--panel);
+}
+#timeline .column span {
+  width: 100%;
+  border-radius: 4px 4px 0 0;
+  background: var(--violet);
+}
+#insights-view .axis {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  color: var(--muted);
+}
+#insights-view table {
+  width: auto;
+  margin-top: 8px;
+}
+#insights-view th,
+#insights-view td {
+  padding: 4px 14px 4px 0;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}

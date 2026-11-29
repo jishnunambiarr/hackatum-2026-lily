@@ -182,6 +182,47 @@
           <p id="my-lectures-empty">You haven't uploaded any lectures yet.</p>
           <ul id="my-lectures"></ul>
         </section>
+        <section id="insights-view" aria-labelledby="insights-title" hidden>
+          <p><a href="#professor">← Your lectures</a></p>
+          <h1 id="insights-title">Question insights</h1>
+          <p id="insights-status" role="status"></p>
+          <p id="totals" class="note" hidden></p>
+          <section id="topics-section" aria-labelledby="topics-heading" hidden>
+            <h2 id="topics-heading">Most asked to explain</h2>
+            <p class="note">
+              Ranked by the number of learners who asked. A follow-up is a further
+              question about the same paused frame. Tags summarize what learners
+              wanted to know, not their own wording.
+            </p>
+            <ol id="topics"></ol>
+            <p id="hidden-topics" class="note" hidden></p>
+          </section>
+          <section
+            id="timeline-section"
+            aria-labelledby="timeline-heading"
+            hidden
+          >
+            <h2 id="timeline-heading">When questions came up</h2>
+            <p id="timeline-note" class="note"></p>
+            <div id="timeline" role="img"></div>
+            <div class="axis">
+              <span id="axis-start"></span><span id="axis-end"></span>
+            </div>
+            <details>
+              <summary>Show as table</summary>
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Video time</th>
+                    <th scope="col">Questions</th>
+                    <th scope="col">Learners</th>
+                  </tr>
+                </thead>
+                <tbody id="timeline-table"></tbody>
+              </table>
+            </details>
+          </section>
+        </section>
         <section id="admin-view" aria-labelledby="admin-heading" hidden>
           <h1 id="admin-heading">Users</h1>
           <p>
