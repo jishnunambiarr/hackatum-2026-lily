@@ -16,4 +16,4 @@ Given …, when …, then …
 
 ## Coordination
 
-Assign one owner. Note shared interfaces, dependencies, and any Mac check needed.
+Assign one owner. Note shared interfaces, dependencies, and any browser or device check needed.

@@ -1,0 +1,175 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: #f6f4ef;
+  color: #262823;
+  font:
+    16px/1.45 Inter,
+    system-ui,
+    sans-serif;
+}
+main {
+  max-width: 960px;
+  margin: auto;
+  padding: 24px;
+}
+header,
+.row,
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+header {
+  justify-content: space-between;
+  border-bottom: 1px solid #babeb2;
+  padding-bottom: 14px;
+}
+header strong {
+  font:
+    700 32px Georgia,
+    serif;
+}
+h1 {
+  font:
+    400 clamp(26px, 4vw, 42px) Georgia,
+    serif;
+  overflow-wrap: anywhere;
+}
+#stage {
+  position: relative;
+  background: #19211e;
+  border-radius: 12px;
+  overflow: hidden;
+}
+video {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+#ink {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+#empty {
+  position: absolute;
+  inset: 25% 0;
+  text-align: center;
+  color: white;
+  pointer-events: none;
+}
+section {
+  padding: 22px 0;
+}
+.row {
+  margin: 8px 0;
+}
+#question {
+  min-width: 0;
+  flex: 1;
+  padding: 12px;
+  border: 1px solid #aeb6aa;
+  border-radius: 8px;
+  font: inherit;
+}
+.file,
+button {
+  border: 1px solid #adb5ab;
+  border-radius: 7px;
+  background: white;
+  color: inherit;
+  padding: 9px 14px;
+  cursor: pointer;
+  font: inherit;
+}
+.file {
+  position: relative;
+}
+.file input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  cursor: pointer;
+}
+.file:focus-within {
+  outline: 2px solid;
+}
+#ask {
+  background: #315748;
+  color: white;
+}
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.grant {
+  font-size: 14px;
+}
+.actions {
+  flex-wrap: wrap;
+}
+details,
+#quiz {
+  margin-top: 16px;
+}
+summary {
+  cursor: pointer;
+}
+#diagram {
+  width: 100%;
+  background: white;
+}
+#quiz button {
+  margin-right: 8px;
+}
+
+nav {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 18px 0;
+  border-bottom: 1px solid #d5d8cc;
+}
+nav label,
+section > label:first-child {
+  font-weight: 600;
+}
+nav details {
+  margin: 0 0 0 auto;
+}
+nav details p {
+  max-width: 34ch;
+}
+nav details .file {
+  display: inline-block;
+}
+nav select {
+  max-width: 100%;
+  padding: 8px;
+  font: inherit;
+  color: inherit;
+  border: 1px solid #adb5ab;
+  border-radius: 6px;
+  background: white;
+}
+#library-status:empty {
+  display: none;
+}
+#library-status {
+  flex-basis: 100%;
+}
+@media (max-width: 570px) {
+  main {
+    padding: 16px;
+  }
+  nav details {
+    margin-left: 0;
+  }
+}

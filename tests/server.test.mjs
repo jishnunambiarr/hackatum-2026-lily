@@ -1,0 +1,97 @@
+import assert from "node:assert/strict";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { once } from "node:events";
+import test from "node:test";
+import { createStudio } from "../worker/server.mjs";
+
+async function studio(t) {
+  const library = await mkdtemp(join(tmpdir(), "lily-http-"));
+  const server = createStudio({ library, env: {} });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  t.after(async () => {
+    await new Promise((resolve) => server.close(resolve));
+    await rm(library, { recursive: true, force: true });
+  });
+  const url = "http://127.0.0.1:" + server.address().port;
+  const headers = { origin: url, "x-lily-client": "lecture-web" };
+  return { url, headers };
+}
+
+test("an instructor upload is listed and seekable, including suffix and invalid ranges", async (t) => {
+  const { url, headers } = await studio(t);
+  const video = await readFile(
+    new URL("./fixtures/lecture.webm", import.meta.url),
+  );
+  const upload = await fetch(url + "/lectures", {
+    method: "POST",
+    headers: {
+      ...headers,
+      "content-type": "video/webm",
+      "x-lecture-name": encodeURIComponent("Week 1 – Vectors"),
+    },
+    body: video,
+  });
+  assert.equal(upload.status, 201);
+  const lecture = await upload.json();
+  assert.equal(lecture.title, "Week 1 – Vectors");
+  assert.deepEqual(await (await fetch(url + "/lectures")).json(), [lecture]);
+  const media = url + "/lectures/" + lecture.id;
+  for (const [range, expected] of [
+    ["bytes=0-7", video.subarray(0, 8)],
+    ["bytes=-3", video.subarray(-3)],
+  ]) {
+    const res = await fetch(media, { headers: { range } });
+    assert.equal(res.status, 206);
+    assert.deepEqual(Buffer.from(await res.arrayBuffer()), expected);
+  }
+  assert.equal(
+    (await fetch(media, { headers: { range: "bytes=999999-" } })).status,
+    416,
+  );
+  assert.equal(
+    (await fetch(media, { method: "HEAD" })).headers.get("content-length"),
+    String(video.length),
+  );
+});
+
+test("foreign origins, retired native clients and unrecognized hosts cannot submit requests", async (t) => {
+  const { url, headers } = await studio(t);
+  for (const path of ["/teach", "/lectures"]) {
+    for (const denied of [
+      { "x-lily-client": "macos" },
+      { ...headers, origin: "https://example.org" },
+      { origin: url },
+    ]) {
+      assert.equal(
+        (await fetch(url + path, { method: "POST", headers: denied })).status,
+        403,
+      );
+    }
+  }
+  // Node fetch generates Host itself. Send an explicit Host with the HTTP client.
+  const { get } = await import("node:http");
+  const [res] = await once(
+    get(url, { headers: { host: "elsewhere.invalid" } }),
+    "response",
+  );
+  assert.equal(res.statusCode, 403);
+  res.resume();
+});
+
+test("unsupported and empty uploads leave the lecture list empty", async (t) => {
+  const { url, headers } = await studio(t);
+  for (const [type, status] of [
+    ["text/html", 415],
+    ["video/webm", 400],
+  ]) {
+    const res = await fetch(url + "/lectures", {
+      method: "POST",
+      headers: { ...headers, "content-type": type, "x-lecture-name": "lesson" },
+    });
+    assert.equal(res.status, status);
+  }
+  assert.deepEqual(await (await fetch(url + "/lectures")).json(), []);
+});

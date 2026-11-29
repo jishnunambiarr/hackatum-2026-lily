@@ -1,12 +1,12 @@
 ---
 name: verify-lily
-description: Verify Lily gateway, teaching-plan and macOS session changes for a pull request or demo. Use when collecting acceptance evidence or arranging a Mac device handoff.
+description: Verify Lily browser playback, lecture uploads, consent and teaching graphics for a pull request or demo. Use when collecting acceptance evidence or arranging a browser device check.
 ---
 
-Read the issue's acceptance example and the changed files. From the repository root, run the checks that exercise the change.
+Read the changed feature's spec and its observable acceptance examples. From the repository root:
 
-- For consent, model routing or drawing validation, run `node --test tests/gateway.test.mjs`. Use the injected fake provider for automated checks.
-- For a teaching-plan contract change, exercise the shared fixture in `tests/fixtures/teaching-plan-v1.json` in both suites. On macOS run `scripts/test-native.sh`. On other systems use the macOS CI result and distinguish a pending run from a pass.
-- For capture, signing, dictation or interruption, use the relevant scenario in `docs/device-checks.md`. Use a team-owned slide and the app's explicit preview flow for live testing. A headless test cannot establish how a permission prompt or narration behaved on the device.
+- Run `npm test` for provider consent, validation, library uploads, byte ranges and HTTP boundaries.
+- For player or teaching-plan changes, run `npm ci`, `npx playwright install chromium` and `npm run test:browser`. Exercise the shared synthetic video and teaching-plan fixture. Keep real credentials and lecture material out of test runs.
+- For narration, codec compatibility or visual grounding, select the relevant scenario from `docs/device-checks.md`. Use a team-owned lecture and share a frame only with explicit authorization.
 
-Report the acceptance example, checks actually performed, results and any device check still needed. Supply the evidence for a teammate to reproduce the result and review it independently.
+Report the acceptance example, checks performed, results and outstanding device checks. Give a teammate enough detail to reproduce one behavior independently.

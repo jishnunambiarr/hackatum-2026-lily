@@ -11,3 +11,9 @@ coding-plans/
 
 .env.*
 worker/.dev.vars.*
+
+!.env.example
+node_modules/
+.lily-library/
+playwright-report/
+test-results/

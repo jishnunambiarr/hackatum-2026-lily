@@ -1,5 +1,7 @@
 # Evaluate an Electron client for cross-platform lecture capture
 
+Historical record. The [browser studio decision](../decisions/003-live-drawing-playback.md) describes the current implementation.
+
 **Proposed.** Related [feature spec and acceptance examples](../specs/electron-lecture-turn.md).
 
 Two of the four developers have Macs. The Swift client depends on Apple frameworks for capture, speech and presentation. The [gateway](../../worker/src/teach.mjs) already accepts an image and a question and validates a portable drawing plan.

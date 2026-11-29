@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Lily · Lecture studio</title>
+    <link rel="stylesheet" href="/lecture.css" />
+    <script src="/lecture.js" defer></script>
+  </head>
+  <body>
+    <main>
+      <header>
+        <strong>Lily</strong>
+        <label class="file"
+          >Open local video<input id="file" type="file" accept="video/*"
+        /></label>
+      </header>
+      <nav aria-label="Lecture library">
+        <label for="library">Lecture library</label>
+        <select id="library">
+          <option value="">Choose a lecture</option>
+        </select>
+        <details>
+          <summary>Instructor upload</summary>
+          <p>
+            Save a lecture on this studio computer for anyone using its library.
+          </p>
+          <label class="file"
+            >Upload MP4 or WebM<input
+              id="upload"
+              type="file"
+              accept="video/mp4,video/webm"
+          /></label>
+        </details>
+        <span id="library-status" role="status"></span>
+      </nav>
+      <h1 id="title">Lecture studio</h1>
+      <div id="stage">
+        <video
+          id="video"
+          controls
+          controlslist="nofullscreen"
+          disablepictureinpicture
+          playsinline
+        ></video>
+        <canvas id="ink" aria-hidden="true"></canvas>
+        <p id="empty">Choose a lecture or open a local video.</p>
+      </div>
+      <section aria-label="Lecture tutor">
+        <label for="question">Ask about this moment</label>
+        <div class="row">
+          <input
+            id="question"
+            maxlength="1200"
+            placeholder="Why does this column change?"
+          />
+          <button id="ask" disabled>Ask Lily</button>
+        </div>
+        <label class="grant"
+          ><input type="checkbox" id="grant" /> When I ask, share the current
+          frame, question, diagram and recent dialogue with OpenAI.</label
+        >
+        <p id="caption" role="status"></p>
+        <div class="actions">
+          <button id="stop" hidden>Stop explanation</button>
+          <button id="next" hidden>Next step</button>
+          <button id="resume" hidden>Resume lecture</button>
+        </div>
+        <details hidden id="board">
+          <summary>Whiteboard</summary>
+          <canvas
+            id="diagram"
+            width="800"
+            height="320"
+            role="img"
+            aria-label="Concept diagram"
+          ></canvas>
+        </details>
+        <div id="quiz"></div>
+      </section>
+    </main>
+  </body>
+</html>

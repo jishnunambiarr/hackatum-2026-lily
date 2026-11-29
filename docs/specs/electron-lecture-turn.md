@@ -1,8 +1,10 @@
 # Ask one lecture question on Windows
 
+Historical record. The [browser studio decision](../decisions/003-live-drawing-playback.md) describes the current implementation.
+
 **Draft for team review.** This first slice explores the [proposed Electron client decision](../decisions/002-electron-lecture-client.md).
 
-Today a student uses Lily's [Swift capture utility](../../leanring-buddy/CompanionScreenCaptureUtility.swift) to select and preview a lecture window. A Windows teammate can work on the gateway but needs a Mac to try that interaction.
+Today a student uses Lily's [Swift capture utility](https://github.com/jishnunambiarr/hackatum-2026-lily/blob/b947a34/leanring-buddy/CompanionScreenCaptureUtility.swift) to select and preview a lecture window. A Windows teammate can work on the gateway but needs a Mac to try that interaction.
 
 ## First slice
 
