@@ -64,3 +64,10 @@ One row per continuous stretch of playback by one learner, written by the tutori
 
 `changed_at` (default now), optional `at_sec`, `note` of 1–120 characters. Owners and admins of the lecture read, insert and delete. No updates.
 
+### Column: `lecture_questions.category`
+
+[Migration](../../supabase/migrations/20261129145000_cache_recording.sql) (#31). What kind of help was asked for: `explanation`, `why`, `how_to`, `example`, `definition`, `prerequisite`, `notation` or `other`, from the same model call as the topic. Null for rows recorded before categories existed. The same migration adds the answer cache (contract K8) and lets the service role insert questions and watch spans.
+
+## Demo data
+
+[`supabase/seed-demo.sql`](../../supabase/seed-demo.sql) fills one lecture with 30 clearly synthetic students: questions clustered at a few moments with categories, follow-ups that flag one explanation, a logged change, and watch spans that drop off after the hardest part. Two moments have only two learners each, so the dashboard hides them and shows the note. Set `lily.demo_owner` to a professor's email (and optionally `lily.demo_lecture` to one of their lectures) before running it. Running it again replaces only the demo rows.
