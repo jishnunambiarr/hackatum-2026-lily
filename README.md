@@ -18,12 +18,7 @@ The gateway validates the entire teaching plan, then Swift independently simulat
 
 ## Verification
 
-Run `node --test tests/gateway.test.mjs` for the gateway, and run the following from the project root for native state checks:
-
-```sh
-swiftc -parse-as-library leanring-buddy/{CompanionScreenCaptureUtility,TeachingBoard,LectureSession,Dictation}.swift tests/SessionTests.swift -o /tmp/lily-session-tests
-/tmp/lily-session-tests
-```
+Run `node --test tests/gateway.test.mjs` on any development machine and `scripts/test-native.sh` on macOS. See [the team workflow](CONTRIBUTING.md), [device checks](docs/device-checks.md) and [the capture decision](docs/decisions/001-window-capture.md).
 
 For a live check, use an authorized diagram, confirm the preview matches the selected window, ask why one connection matters, interrupt after the first spoken step, and ask Lily to highlight that concept. Try the quiz, then return to the browser and resume manually. Change the selected window and verify that the old board and permission are cleared. Actual video capture, dictation, audible narration and live inference require an interactive session and configured provider.
 
