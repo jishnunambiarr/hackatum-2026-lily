@@ -15,7 +15,7 @@ This slice owns the dashboard and the table it reads. It does not record questio
 | Column | Meaning |
 | --- | --- |
 | `lecture_id` | `lectures.id`. Unknown lectures are rejected; deleting a lecture deletes its rows. The studio deletes the lecture row only after both Storage removals succeed, so if a file removal fails the questions stay until the delete is retried |
-| `learner_key` | Stable pseudonym for one learner in this lecture: hex `HMAC-SHA256(server secret, user_id + ":" + lecture_id)`, 64 characters. Computed by the backend, never sent to the browser that asks, and not linkable across lectures. Reopening a lecture keeps the same key, so the threshold counts people |
+| `learner_key` | Stable pseudonym for one learner in this lecture: hex `HMAC-SHA256(LILY_LEARNER_KEY_SECRET, user_id + ":" + lecture_id)`, 64 characters, with lowercase ids. Computed only by the backend with [`createLearnerKeys`](../../supabase/functions/_shared/learner-key.mjs), never sent to the browser that asks, and not linkable across lectures. Reopening a lecture keeps the same key, so the threshold counts people. Rotating the secret gives every learner a new key, so rotate it only if it may have leaked |
 | `at_sec` | Playback position of the paused frame, 0–86400 s |
 | `topic` | LLM concept label, 1–60 characters, or null |
 | `question_tag` | LLM summary of what was asked, 1–80 characters, or null. Never the learner's wording |
