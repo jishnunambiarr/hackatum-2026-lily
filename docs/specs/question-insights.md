@@ -1,6 +1,6 @@
 # Show professors what learners asked Lily to explain
 
-**Implemented for review.** Closes the dashboard half of [#5](https://github.com/jishnunambiarr/hackatum-2026-lily/issues/5). Recording questions and generating tags is [#11](https://github.com/jishnunambiarr/hackatum-2026-lily/issues/11). [Decision](../decisions/006-question-insights-dashboard.md) · builds on [roles and lecture uploads](roles-and-lecture-uploads.md).
+**Implemented for review.** Closes the dashboard half of [#5](https://github.com/jishnunambiarr/hackatum-2026-lily/issues/5). Recording questions and generating tags is [#11](https://github.com/jishnunambiarr/hackatum-2026-lily/issues/11). [Decision](../decisions/010-question-insights-dashboard.md) · builds on [roles and lecture uploads](roles-and-lecture-uploads.md).
 
 A professor opens **Professor uploads → Your lectures → Insights** for one of their lectures. The dashboard pulls that lecture's rows from Supabase and shows which concepts learners asked about, ranked by how many learners asked, the most common question tags under each concept, and when in the video the questions came up.
 
