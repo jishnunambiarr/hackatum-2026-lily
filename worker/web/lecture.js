@@ -1,4 +1,4 @@
-"use strict";
+import { connectAuth } from "./auth.js";
 const el = (id) => document.getElementById(id);
 const video = el("video");
 const ink = el("ink");
@@ -11,8 +11,19 @@ let url,
 let board = { nodes: [], arrows: [] },
   history = [];
 
+let teachingTarget = null;
+connectAuth((target, identityChanged) => {
+  teachingTarget = target;
+  if (identityChanged) {
+    reset();
+    el("grant").checked = false;
+    el("question").value = "";
+  }
+  enableAsk();
+});
 function enableAsk() {
   el("ask").disabled =
+    !teachingTarget ||
     !el("grant").checked ||
     video.readyState < 2 ||
     !el("question").value.trim();
@@ -351,12 +362,13 @@ el("ask").onclick = async () => {
     );
     still.getContext("2d").drawImage(video, 0, 0, still.width, still.height);
     const question = el("question").value.trim();
-    const response = await fetch("/teach", {
+    const response = await fetch(teachingTarget.url, {
       method: "POST",
       headers: {
         "content-type": "application/json",
-        "x-lily-client": "lecture-web",
+        ...teachingTarget.headers,
       },
+      credentials: "omit",
       signal: controller.signal,
       body: JSON.stringify({
         authorized: el("grant").checked,
@@ -368,7 +380,10 @@ el("ask").onclick = async () => {
     });
     const result = await response.json();
     if (id !== turn) return;
-    if (!response.ok) throw Error(result.error);
+    if (!response.ok)
+      throw Error(
+        result.error || result.message || "Could not ask Lily. Try again.",
+      );
     remember("Student: " + question);
     if (el("question").value.trim() === question) el("question").value = "";
     enableAsk();

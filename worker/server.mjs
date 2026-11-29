@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import http from "node:http";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { teach } from "./src/teach.mjs";
+import { teach } from "../supabase/functions/_shared/teach.mjs";
 import {
   lectureId,
   listLectures,
@@ -14,6 +14,7 @@ const pages = new Map([
   ["/", ["index.html", "text/html"]],
   ["/lecture.js", ["lecture.js", "text/javascript"]],
   ["/lecture.css", ["lecture.css", "text/css"]],
+  ["/auth.js", ["auth.js", "text/javascript"]],
 ]);
 
 export function createStudio({
@@ -21,6 +22,21 @@ export function createStudio({
   env = process.env,
   provider = fetch,
 } = {}) {
+  const supabaseUrl = env.NEXT_PUBLIC_SUPABASE_URL;
+  const supabaseKey = env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+  let authConfig = null;
+  if (supabaseUrl || supabaseKey) {
+    const url = new URL(supabaseUrl || "");
+    if (
+      url.protocol !== "https:" ||
+      url.href !== url.origin + "/" ||
+      !supabaseKey?.startsWith("sb_publishable_")
+    ) {
+      throw new Error("Set a Supabase HTTPS project URL and publishable key.");
+    }
+    authConfig = { url: url.origin, key: supabaseKey };
+  }
+  const connect = authConfig ? " " + authConfig.url : "";
   const server = http.createServer(async (request, response) => {
     function json(status, body) {
       response.writeHead(status, { "content-type": "application/json" });
@@ -32,11 +48,29 @@ export function createStudio({
     response.setHeader("cross-origin-resource-policy", "same-origin");
     response.setHeader(
       "content-security-policy",
-      "default-src 'self'; media-src 'self' blob:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'",
+      `default-src 'self'; connect-src 'self'${connect}; media-src 'self' blob:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'`,
     );
     if (request.headers.host !== host)
       return json(403, { error: "Unknown host." });
     try {
+      if (request.method === "GET" && request.url === "/auth/config")
+        return json(200, authConfig);
+      if (
+        request.method === "GET" &&
+        request.url === "/vendor/supabase.js" &&
+        authConfig
+      ) {
+        const content = await readFile(
+          new URL(
+            "../node_modules/@supabase/supabase-js/dist/umd/supabase.js",
+            import.meta.url,
+          ),
+        );
+        response.writeHead(200, {
+          "content-type": "text/javascript; charset=utf-8",
+        });
+        return response.end(content);
+      }
       if (request.method === "GET" && pages.has(request.url)) {
         const [name, type] = pages.get(request.url);
         const content = await readFile(
@@ -70,6 +104,8 @@ export function createStudio({
         const result = await uploadLecture(request, library);
         return json(result.status, await result.json());
       }
+      if (authConfig)
+        return json(403, { error: "Sign in to ask Lily through Supabase." });
       if (request.headers["content-type"] !== "application/json")
         return json(415, { error: "Expected JSON." });
       const abort = new AbortController();

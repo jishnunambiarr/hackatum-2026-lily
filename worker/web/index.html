@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>Lily · Lecture studio</title>
     <link rel="stylesheet" href="/lecture.css" />
-    <script src="/lecture.js" defer></script>
+    <script src="/lecture.js" type="module"></script>
   </head>
   <body>
     <main>
@@ -15,6 +15,28 @@
           >Open local video<input id="file" type="file" accept="video/*"
         /></label>
       </header>
+      <section id="account" aria-label="Lily account" hidden>
+        <form id="sign-in" hidden>
+          <label
+            >Email
+            <input id="email" type="email" autocomplete="username" required
+          /></label>
+          <label
+            >Password
+            <input
+              id="password"
+              type="password"
+              autocomplete="current-password"
+              required
+          /></label>
+          <button id="sign-in-button" type="submit">Sign in</button>
+        </form>
+        <div id="session" hidden>
+          <span id="signed-in-email"></span>
+          <button id="sign-out">Sign out</button>
+        </div>
+        <p id="account-status" role="status"></p>
+      </section>
       <nav aria-label="Lecture library">
         <label for="library">Lecture library</label>
         <select id="library">

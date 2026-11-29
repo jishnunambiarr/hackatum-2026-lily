@@ -4,13 +4,13 @@ Lily is a browser-based tutor for recorded university lectures. An instructor ad
 
 ## Run locally
 
-Use Node.js 22.9 or newer. Copy [.env.example](.env.example) to `.env` at the repository root and set `OPENAI_API_KEY` to your own OpenAI API key. Set `LILY_MODEL_ID` if you use a different vision-capable chat completions model with JSON output support. Restart the server after changing the file.
+Use Node.js 22.9 or newer and run `npm ci`. Copy [.env.example](.env.example) to `.env` at the repository root and set `OPENAI_API_KEY` to your own OpenAI API key. Set `LILY_MODEL_ID` if you use a different vision-capable chat completions model with JSON output support. Restart the server after changing the file.
 
 ```sh
 npm start
 ```
 
-Open [the local studio](http://127.0.0.1:8787/). You can upload and play lectures before configuring a key. Only asking Lily calls the provider.
+Open [the local studio](http://127.0.0.1:8787/). You can upload and play lectures before configuring a key. Only asking Lily calls the provider. The studio uses the local gateway by default.
 
 1. Expand **Instructor upload** and choose an MP4 or WebM video (up to 512 MiB). Open it from **Lecture library**. **Open local video** also lets a learner watch a private file without saving it to the library.
 2. Pause on a slide, enter a question, review the sharing checkbox, and click **Ask Lily**. Asking during playback pauses the video at the submitted frame.
@@ -20,6 +20,22 @@ Open [the local studio](http://127.0.0.1:8787/). You can upload and play lecture
 The demo binds to loopback. Uploaded lectures persist in the ignored `.lily-library/` directory on that computer. All local studio users share that library. A hosted university deployment would need instructor authentication, access-controlled media storage and a retention policy. Keep real course media and API keys out of Git. Each teammate can use their own key. For an authorized group credential, use the team's password manager.
 
 The server sends OpenAI a single JPEG of the video, the question, the current diagram and up to six dialogue entries when the learner asks. The tutor keeps conversation state in page memory. The library stores uploaded videos independently of the tutor. No desktop recording permission is needed.
+
+## Supabase sign-in and tutoring
+
+The browser studio can use Supabase Auth and an authenticated `teach` Edge Function. Keep the Node server for the website and local lecture library. To set up this mode:
+
+1. Enable the email/password provider and disable public signups in the Supabase project. Add or invite a test user in **Authentication → Users**.
+2. Set `OPENAI_API_KEY` in the project’s **Edge Function Secrets**. Set `LILY_MODEL_ID` there if you need a different model.
+3. Deploy from the repository root with an authenticated Supabase CLI:
+
+   ```sh
+   supabase functions deploy teach --project-ref YOUR_PROJECT_REF --use-api
+   ```
+
+4. In your ignored `.env.local` file, set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` from the project’s Connect dialog. Run `npm start`, sign in with the test account and ask a question about a synthetic or team-owned lecture.
+
+The two `NEXT_PUBLIC_` variables are browser configuration. Keep the database password, service-role key and OpenAI key in their respective secret stores. The function verifies the session with Supabase Auth and requires consent before forwarding a frame to OpenAI. Sign-out clears tutoring state. The original loopback demo uses `.env` when both Supabase variables are unset. The [feature spec](docs/specs/supabase-tutoring.md) includes a test and review checklist.
 
 ## Verify and contribute
 

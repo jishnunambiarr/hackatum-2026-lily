@@ -173,3 +173,32 @@ nav select {
     margin-left: 0;
   }
 }
+
+#account {
+  padding: 14px 0;
+  border-bottom: 1px solid #d5d8cc;
+}
+#sign-in:not([hidden]),
+#session:not([hidden]) {
+  display: flex;
+  align-items: end;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+#sign-in label {
+  display: grid;
+  gap: 4px;
+}
+#sign-in input {
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid #aeb6aa;
+  border-radius: 6px;
+  font: inherit;
+}
+#account-status {
+  margin: 8px 0 0;
+}
+#account-status:empty {
+  display: none;
+}

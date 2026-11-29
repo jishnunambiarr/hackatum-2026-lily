@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { teach, validatePlan } from "../worker/src/teach.mjs";
+import { teach, validatePlan } from "../supabase/functions/_shared/teach.mjs";
 
 const board = { nodes: [], arrows: [] };
 const input = {

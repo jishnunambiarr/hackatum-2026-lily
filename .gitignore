@@ -17,3 +17,4 @@ node_modules/
 .lily-library/
 playwright-report/
 test-results/
+supabase/.temp/

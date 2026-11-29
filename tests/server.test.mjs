@@ -95,3 +95,39 @@ test("unsupported and empty uploads leave the lecture list empty", async (t) => 
   }
   assert.deepEqual(await (await fetch(url + "/lectures")).json(), []);
 });
+
+test("Supabase configuration exposes only public settings and disables the local tutoring route", async (t) => {
+  const server = createStudio({
+    env: {
+      NEXT_PUBLIC_SUPABASE_URL: "https://lily-test.supabase.co/",
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_test",
+      OPENAI_API_KEY: "synthetic-secret",
+    },
+    provider() {
+      assert.fail("Configured studio called its local provider.");
+    },
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  t.after(() => new Promise((resolve) => server.close(resolve)));
+  const base = "http://127.0.0.1:" + server.address().port;
+  const config = await fetch(base + "/auth/config");
+  assert.deepEqual(await config.json(), {
+    url: "https://lily-test.supabase.co",
+    key: "sb_publishable_test",
+  });
+  assert.match(
+    config.headers.get("content-security-policy"),
+    /connect-src 'self' https:\/\/lily-test\.supabase\.co;/,
+  );
+  const result = await fetch(base + "/teach", {
+    method: "POST",
+    headers: {
+      origin: base,
+      "x-lily-client": "lecture-web",
+      "content-type": "application/json",
+    },
+    body: "{}",
+  });
+  assert.equal(result.status, 403);
+});
