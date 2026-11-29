@@ -863,12 +863,11 @@ progress {
   content: "Listening…";
 }
 .voice-copy small {
+  display: block;
   color: #d0c5df;
 }
-.voice-copy #voice-slide-sharing {
+#voice-sharing {
   margin-block: 6px;
-  font-size: 0.82rem;
-  color: #d0c5df;
 }
 .professor-sample h3 {
   margin: 12px 0 4px;

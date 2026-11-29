@@ -9,8 +9,7 @@ export function createTutor(getTarget, ui) {
     stopVoice,
     animation,
     turn = 0,
-    history = [],
-    sharing = false;
+    history = [];
   function remember(value) {
     history.push(value.slice(0, 900));
     history = history.slice(-6);
@@ -35,7 +34,6 @@ export function createTutor(getTarget, ui) {
   function reset() {
     cancel();
     history = [];
-    sharing = false;
     drawing.reset();
     ui.quiz(null);
     ui.clear();
@@ -158,12 +156,6 @@ export function createTutor(getTarget, ui) {
       ui.message("Sign in through Account to ask Lily.");
       return;
     }
-    if (!sharing && !sampleSlide) {
-      sharing = window.confirm(
-        "Share the current lecture frame or worksheet with your marks, the lecture transcript and slide text up to this moment, your question, the diagram and recent dialogue with OpenAI? When voice is available, Lily’s narration is also shared with ElevenLabs for playback.",
-      );
-      if (!sharing) return;
-    }
     video?.pause();
     cancel();
     const id = turn;
@@ -198,7 +190,7 @@ export function createTutor(getTarget, ui) {
         credentials: "omit",
         signal: controller.signal,
         body: JSON.stringify({
-          authorized: sharing || sampleSlide,
+          authorized: true,
           context:
             stage.snapshot && !sampleSlide
               ? {

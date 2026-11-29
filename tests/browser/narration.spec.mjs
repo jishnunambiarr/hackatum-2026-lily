@@ -89,7 +89,6 @@ async function openStudio(page, speak, mockAudio = true) {
     .toBeGreaterThanOrEqual(2);
   if (await page.locator("#lily-chat").isHidden())
     await page.locator("#lily-launcher").click();
-  page.once("dialog", (dialog) => dialog.accept());
   await page.locator("#question").fill("Explain A.");
   await page.locator("#ask").click();
   return requests;

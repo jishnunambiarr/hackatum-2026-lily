@@ -85,6 +85,7 @@ test("a professor uploads a lecture whose generated transcript students can read
         },
       });
     questions++;
+    expect(route.request().postDataJSON().authorized).toBe(true);
     expect(route.request().postDataJSON().frame).toMatch(/^\/9j\//);
     expect(route.request().postDataJSON().context).toMatchObject({
       kind: "lecture",
@@ -138,7 +139,10 @@ test("a professor uploads a lecture whose generated transcript students can read
   if (await page.locator("#lily-chat").isHidden())
     await page.locator("#lily-launcher").click();
   await page.locator("#question").fill("What is a vector?");
-  page.once("dialog", (dialog) => dialog.accept());
+  await expect(page.locator("#chat-sharing")).toContainText(
+    "available transcript and slide context",
+  );
+  expect(questions).toBe(0);
   await page.locator("#ask").click();
   await expect(page.locator(".chat-message.lily")).toContainText(
     plan.steps[0].narration,

@@ -48,6 +48,11 @@ test("the sample slide sends only its illustration and continues to a playable l
   page,
 }) => {
   const requests = [];
+  const dialogs = [];
+  page.on("dialog", (dialog) => {
+    dialogs.push(dialog.type());
+    return dialog.dismiss();
+  });
   await page.route("**/teach", (route) => {
     requests.push(route.request().postDataJSON());
     return route.fulfill(response);
@@ -57,7 +62,7 @@ test("the sample slide sends only its illustration and continues to a playable l
     page.getByRole("heading", { name: "Testing a model on new data" }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Ask Lily", exact: true }).click();
-  await expect(page.locator("#slide-sharing")).toContainText(
+  await expect(page.locator("#chat-sharing")).toContainText(
     "sample slide image",
   );
   const expectedFrame = await page
@@ -106,11 +111,14 @@ test("the sample slide sends only its illustration and continues to a playable l
   await page
     .getByRole("textbox", { name: "Message Lily" })
     .fill("What is on screen?");
-  page.once("dialog", (dialog) => dialog.accept());
+  await expect(page.locator("#chat-sharing")).toContainText(
+    "paused lecture frame",
+  );
   await page.getByRole("button", { name: "Send message" }).click();
   await expect.poll(() => requests.length).toBe(2);
   expect(requests[1].frame).not.toBe(expectedFrame);
   expect(requests[1].history).toEqual([]);
+  expect(dialogs).toEqual([]);
 });
 
 test("semester, course and search filters lead to honest demo pages and recoverable empty results", async ({
@@ -219,7 +227,7 @@ test("floating Lily opens an empty chat and stays accessible on mobile and lectu
   await expect(page.locator("#next")).toBeHidden();
 });
 
-test("chat sends a consented frame and runs inline drawing, whiteboard and quiz inside Lily’s chat", async ({
+test("chat sends a frame on each explicit ask and runs inline drawing, whiteboard and quiz", async ({
   page,
 }) => {
   const requests = [];
@@ -230,10 +238,7 @@ test("chat sends a consented frame and runs inline drawing, whiteboard and quiz 
   await selectClip(page);
   await page.locator("#lily-launcher").click();
   await page.locator("#question").fill("Explain this");
-  page.once("dialog", (dialog) => dialog.dismiss());
-  await page.locator("#ask").click();
   expect(requests).toHaveLength(0);
-  page.once("dialog", (dialog) => dialog.accept());
   await page.locator("#ask").click();
   await expect(page.locator(".chat-message.lily")).toContainText(
     opening.narration,
@@ -274,6 +279,18 @@ test("chat sends a consented frame and runs inline drawing, whiteboard and quiz 
     })
     .click();
   await expect(page.locator("#quiz")).toContainText("Correct.");
+  await page.locator("#video").evaluate((video) => {
+    video.currentTime = Math.min(0.5, video.duration / 2);
+  });
+  await expect(page.locator("#messages")).toBeEmpty();
+  await page.locator("#question").fill("Explain this frame.");
+  expect(requests).toHaveLength(1);
+  await page.locator("#ask").click();
+  await expect.poll(() => requests.length).toBe(2);
+  expect(requests[1]).toMatchObject({
+    authorized: true,
+    question: "Explain this frame.",
+  });
   await page.getByRole("link", { name: "Back to lecture library" }).click();
   await expect(page.locator("#messages")).toBeEmpty();
 });
@@ -317,7 +334,6 @@ test("closing chat cancels pending answers", async ({ page }) => {
   const pending = new Promise((resolve) => (resolveRequest = resolve));
   await page.route("**/teach", (route) => resolveRequest(route));
   await page.locator("#lily-launcher").click();
-  page.once("dialog", (dialog) => dialog.accept());
   await page.locator("#question").fill("Why?");
   await page.locator("#ask").click();
   const request = await pending;
@@ -371,13 +387,18 @@ test("a live voice question can request a whiteboard and Escape cancels a pendin
   await page.getByRole("button", { name: "Explain on whiteboard" }).click();
   await expect(page.locator("#diagram")).toBeVisible();
   await expect(page.locator("#diagram .tl-shape")).toHaveCount(0);
+  await page.getByRole("button", { name: "Close chat" }).click();
+  await expect(page.locator("#lily-chat")).toBeHidden();
   await page.keyboard.press("Meta+k");
   await page.evaluate(() => window.recognitions[0].result("Explain", false));
   await expect(page.locator("#voice-preview")).toBeVisible();
   await expect(page.locator("#voice-preview")).toHaveText("Explain");
+  await expect(page.locator("#lily-chat")).toBeHidden();
+  await expect(page.locator("#voice-sharing")).toBeVisible();
+  await expect(page.locator("#voice-sharing")).toContainText("OpenAI");
+  expect(questions).toHaveLength(0);
   await page.keyboard.press("Enter");
   expect(questions).toHaveLength(0);
-  page.once("dialog", (dialog) => dialog.accept());
   await page.evaluate(() => {
     const rec = window.recognitions[0];
     rec.result("Explain entropy.");
@@ -497,7 +518,6 @@ test("automatic narration waits for the visible board reveal before advancing", 
   await page
     .getByRole("textbox", { name: "Message Lily" })
     .fill("Draw the graph.");
-  page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "Send message" }).click();
   await expect(page.locator("#quiz")).toBeVisible();
   const reveals = await page.evaluate(() => window.reveals);
@@ -541,7 +561,9 @@ test("course plan opens a worksheet and Lily receives the annotated sheet", asyn
   });
   await page.locator("#lily-launcher").click();
   await page.locator("#question").fill("Which distances should I compare?");
-  page.once("dialog", (dialog) => dialog.accept());
+  await expect(page.locator("#chat-sharing")).toContainText(
+    "the worksheet with your marks and linked lecture context",
+  );
   await page.locator("#ask").click();
   await expect(page.locator(".chat-message.lily").first()).toContainText(
     plan.steps[0].narration,
