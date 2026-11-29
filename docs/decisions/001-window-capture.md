@@ -1,5 +1,7 @@
 # Capture a single lecture window on demand
 
+Historical record. The [browser studio decision](../decisions/003-live-drawing-playback.md) describes the current implementation.
+
 Retrospective on the native MVP.
 
 Students ask questions about a paused browser lecture. Lily needs the visible diagram and the question. Capturing the desktop would also expose unrelated windows, and continuously recording would collect frames between questions.

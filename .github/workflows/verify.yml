@@ -17,11 +17,27 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 22
-      - run: node --test tests/gateway.test.mjs
-  native:
-    name: macOS build and session tests
-    runs-on: macos-15
+      - run: npm ci
+      - run: npm run format:check
+      - run: npm test
+  browser:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            name: Linux browser sessions
+          - os: macos-15
+            # Preserve the check required by the main branch rule.
+            name: macOS build and session tests
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v5
-      - run: scripts/build-app.sh
-      - run: scripts/test-native.sh
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:browser

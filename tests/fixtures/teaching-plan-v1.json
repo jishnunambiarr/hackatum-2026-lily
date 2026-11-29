@@ -34,10 +34,7 @@
   ],
   "check": {
     "question": "Next?",
-    "choices": [
-      "A",
-      "B"
-    ],
+    "choices": ["A", "B"],
     "answer": 1,
     "hint": "Compare costs."
   }

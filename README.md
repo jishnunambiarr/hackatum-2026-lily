@@ -1,25 +1,33 @@
-# Lily
+# Lily Lecture Studio
 
-Lily is a native macOS lecture companion for a video already playing in your browser. Ask a question about a paused frame, review the image, and Lily draws and narrates a short concept map. Follow-up questions can edit the same board.
+Lily is a browser-based tutor for recorded university lectures. An instructor adds a video to the studio library. A learner opens it, asks about a moment, and sees Lily circle or underline the relevant part of the paused frame. When the explanation needs its own diagram, Lily opens a whiteboard and builds it alongside the narration.
 
-## Run on this Mac
+## Run locally
 
-1. Set `OPENAI_API_KEY` in `.env`. Start Lily.command creates the file and opens it in TextEdit if the key is missing. Use a team-owned key with vision model access. The optional `LILY_MODEL_ID` defaults to `gpt-5.4`.
-2. Double-click **Start Lily.command**. Keep its Terminal window open. It starts a loopback gateway and opens Lily. On a fresh checkout it also builds the app. Rebuild with `scripts/build-app.sh` after changing Swift code. Requirements are macOS 14.2+, a Swift compiler with the macOS 14.2+ SDK, and Node 22.9+.
-3. Play an authorized lecture in its own browser window, pause it, and click **Find windows** in Lily. Grant Screen Recording permission if macOS prompts, reopen if required, and select the lecture. Enable the session permission checkbox.
-4. Type a question or click **Dictate question**. Dictation uses on-device Apple Speech when available. Review the text and click **Ask Lily**. Inspect the entire preview, including browser chrome, then click **Send this frame and question**.
-5. Watch each diagram step and its caption while Lily narrates. **Stop** interrupts an explanation. Ask a follow-up to change the current board, or answer the understanding check. **Return to lecture** brings the browser forward. Resume playback there. The Lily menu bar item reopens the companion. **End session** or closing the window clears the teaching session.
+Use Node.js 22.9 or newer. Copy [.env.example](.env.example) to `.env` at the repository root and set `OPENAI_API_KEY` to your own OpenAI API key. Set `LILY_MODEL_ID` if you use a different vision-capable chat completions model with JSON output support. Restart the server after changing the file.
 
-## Data flow
+```sh
+npm start
+```
 
-Lily captures a single window with ScreenCaptureKit only on request. It rechecks the window identity and title before capture. Each send uses the reviewed image, question, current board and up to six short dialogue entries. A local Node process forwards this to OpenAI. The gateway holds the key, binds to 127.0.0.1:8787 and has no runtime dependencies. App and gateway keep the teaching data in memory. Provider-side retention depends on your OpenAI arrangement. Lecture audio, transcript retrieval, browser playback control and continuous monitoring are outside this MVP. Protected video can appear blank in the preview. Stop and choose another authorized source in that case.
+Open [the local studio](http://127.0.0.1:8787/). You can upload and play lectures before configuring a key. Only asking Lily calls the provider.
 
-The gateway validates the entire teaching plan, then Swift independently simulates every step before showing any edit. An interrupted turn keeps the last presented scene. Speech completion advances the diagram. The board supports six concepts, eight directed connections, emphasis and label changes. An understanding check is model-generated and its selected answer is graded locally.
+1. Expand **Instructor upload** and choose an MP4 or WebM video (up to 512 MiB). Open it from **Lecture library**. **Open local video** also lets a learner watch a private file without saving it to the library.
+2. Pause on a slide, enter a question, review the sharing checkbox, and click **Ask Lily**. Asking during playback pauses the video at the submitted frame.
+3. Watch the annotation or open the whiteboard. Read the captions, use **Next step** to advance manually, or listen where browser speech is available. Click **Stop explanation** to interrupt and ask a follow-up on the same frame.
+4. Answer the understanding check, then **Resume lecture**. Playing, seeking or changing videos clears the tutoring context.
 
-## Verification
+The demo binds to loopback. Uploaded lectures persist in the ignored `.lily-library/` directory on that computer. All local studio users share that library. A hosted university deployment would need instructor authentication, access-controlled media storage and a retention policy. Keep real course media and API keys out of Git. Each teammate can use their own key. For an authorized group credential, use the team's password manager.
 
-Run `node --test tests/gateway.test.mjs` on any development machine and `scripts/test-native.sh` on macOS. See [the team workflow](CONTRIBUTING.md), [device checks](docs/device-checks.md) and [the capture decision](docs/decisions/001-window-capture.md).
+The server sends OpenAI a single JPEG of the video, the question, the current diagram and up to six dialogue entries when the learner asks. The tutor keeps conversation state in page memory. The library stores uploaded videos independently of the tutor. No desktop recording permission is needed.
 
-For a live check, use an authorized diagram, confirm the preview matches the selected window, ask why one connection matters, interrupt after the first spoken step, and ask Lily to highlight that concept. Try the quiz, then return to the browser and resume manually. Change the selected window and verify that the old board and permission are cleared. Actual video capture, dictation, audible narration and live inference require an interactive session and configured provider.
+## Verify and contribute
 
-See LILY_CHANGES.md for attribution and implementation scope.
+```sh
+npm ci
+npm test
+npx playwright install chromium
+npm run test:browser
+```
+
+Automated tests use a synthetic video and a fixture teaching plan. See the [contribution workflow](CONTRIBUTING.md), [feature spec](docs/specs/live-whiteboard-drawing.md), [architecture decision](docs/decisions/003-live-drawing-playback.md) and [upstream attribution](LILY_CHANGES.md).
