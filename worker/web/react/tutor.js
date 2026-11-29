@@ -52,7 +52,9 @@ export function createTutor(getTarget, ui) {
       const teachingTarget = getTarget();
       const voiceGrant = voiceGrants?.[index];
       const stepData = plan.steps[index++];
-      const current = whiteboard ? { ...stepData, mark: null } : stepData;
+      const current = whiteboard
+        ? { ...stepData, mark: null }
+        : { ...stepData, commands: [] };
       drawing.beginStep();
       ui.message(current.narration);
       remember("Lily: " + current.narration);

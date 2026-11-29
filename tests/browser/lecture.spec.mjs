@@ -62,9 +62,7 @@ test("the sample slide sends only its illustration and continues to a playable l
     page.getByRole("heading", { name: "Testing a model on new data" }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Ask Lily", exact: true }).click();
-  await expect(page.locator("#chat-sharing")).toContainText(
-    "sample slide image",
-  );
+  await expect(page.getByText(/^Sending shares/)).toHaveCount(0);
   const expectedFrame = await page
     .locator(".sample-slide-frame img")
     .evaluate((img) => {
@@ -111,9 +109,7 @@ test("the sample slide sends only its illustration and continues to a playable l
   await page
     .getByRole("textbox", { name: "Message Lily" })
     .fill("What is on screen?");
-  await expect(page.locator("#chat-sharing")).toContainText(
-    "paused lecture frame",
-  );
+  await expect(page.getByText(/^Sending shares/)).toHaveCount(0);
   await page.getByRole("button", { name: "Send message" }).click();
   await expect.poll(() => requests.length).toBe(2);
   expect(requests[1].frame).not.toBe(expectedFrame);
@@ -227,7 +223,7 @@ test("floating Lily opens an empty chat and stays accessible on mobile and lectu
   await expect(page.locator("#next")).toBeHidden();
 });
 
-test("chat sends a frame on each explicit ask and runs inline drawing, whiteboard and quiz", async ({
+test("default tutoring keeps annotations and the quiz without opening the whiteboard", async ({
   page,
 }) => {
   const requests = [];
@@ -250,6 +246,7 @@ test("chat sends a frame on each explicit ask and runs inline drawing, whiteboar
   expect(requests[0]).toMatchObject({
     authorized: true,
     question: "Explain this",
+    whiteboard: false,
     board: { nodes: [], arrows: [] },
   });
   expect(requests[0].frame).toMatch(/^\/9j\//);
@@ -269,8 +266,8 @@ test("chat sends a frame on each explicit ask and runs inline drawing, whiteboar
     await expect(page.locator(".chat-message.lily").last()).toContainText(
       step.narration,
     );
+    await expect(page.locator("#board")).toBeHidden();
   }
-  await expect(page.locator("#diagram")).toBeVisible();
   await page.getByRole("button", { name: "Next step" }).click();
   await page
     .getByRole("button", {
@@ -394,8 +391,8 @@ test("a live voice question can request a whiteboard and Escape cancels a pendin
   await expect(page.locator("#voice-preview")).toBeVisible();
   await expect(page.locator("#voice-preview")).toHaveText("Explain");
   await expect(page.locator("#lily-chat")).toBeHidden();
-  await expect(page.locator("#voice-sharing")).toBeVisible();
-  await expect(page.locator("#voice-sharing")).toContainText("OpenAI");
+  await expect(page.getByText(/^Sending shares/)).toHaveCount(0);
+  await expect(page.getByText("Enter to send · Esc to cancel")).toBeVisible();
   expect(questions).toHaveLength(0);
   await page.keyboard.press("Enter");
   expect(questions).toHaveLength(0);
@@ -463,6 +460,10 @@ test("a live voice question can request a whiteboard and Escape cancels a pendin
   await page.getByRole("button", { name: "Send message" }).click();
   await expect.poll(() => questions.length).toBe(2);
   expect(questions[1].board).toEqual({ nodes: [], arrows: [] });
+  const mode = page.getByRole("button", { name: "Explain on whiteboard" });
+  await mode.click();
+  await expect(mode).toHaveAttribute("aria-pressed", "false");
+  await expect(page.locator("#board")).toBeHidden();
 });
 
 test("automatic narration waits for the visible board reveal before advancing", async ({
@@ -561,9 +562,7 @@ test("course plan opens a worksheet and Lily receives the annotated sheet", asyn
   });
   await page.locator("#lily-launcher").click();
   await page.locator("#question").fill("Which distances should I compare?");
-  await expect(page.locator("#chat-sharing")).toContainText(
-    "the worksheet with your marks and linked lecture context",
-  );
+  await expect(page.getByText(/^Sending shares/)).toHaveCount(0);
   await page.locator("#ask").click();
   await expect(page.locator(".chat-message.lily").first()).toContainText(
     plan.steps[0].narration,

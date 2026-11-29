@@ -1,6 +1,6 @@
 # Lily Lecture Studio
 
-Lily is a browser-based tutor for recorded university lectures. An instructor adds a video to the studio library. A learner opens it, asks about a moment, and sees Lily circle or underline the relevant part of the paused frame. When the explanation needs its own diagram, Lily opens a whiteboard and builds it alongside the narration.
+Lily is a browser-based tutor for recorded university lectures. An instructor adds a video to the studio library. A learner opens it, asks about a moment, and sees Lily circle or underline the relevant part of the paused frame. Choose **Explain on whiteboard** to have Lily build a separate diagram alongside the narration.
 
 Where the product is heading: [product spec](docs/specs/product-spec.md), [pages blueprint](docs/specs/pages.md) and [architecture](docs/architecture.md), both drafts under discussion.
 
@@ -15,15 +15,15 @@ npm start
 Open [the local studio](http://127.0.0.1:8787/). It starts on the landing page, with **Get started** and **Browse courses**; signed-in users go straight to their courses. You can browse the demo catalog and play already-published local lectures before configuring a key. Only asking Lily calls the provider. The studio uses the local gateway by default.
 
 1. Browse **Recent lectures**, filter by semester or course, or search. Open a published recording to play it. Cards marked **Demo** show sample course entries and signal when a recording is unavailable.
-2. Open Lily’s chat, type or dictate a question, then send it. Lily pauses playback at the frame she uses to answer.
-3. Watch Lily annotate the slide or open the whiteboard in chat. Read each caption, choose **Next step**, or listen to the narration. Use **Stop response** to interrupt or ask a follow-up on the same frame.
+2. Open Lily’s chat and type or dictate a question. Choose **Explain on whiteboard** if you want a separate diagram, then send. Lily pauses playback at the frame she uses to answer.
+3. Watch the drawing, read each caption, choose **Next step**, or listen to the narration. Use **Stop response** to interrupt or ask a follow-up on the same frame.
 4. Answer the understanding check and resume with the player controls. Playing, seeking or changing videos clears the tutoring context.
 
 The demo binds to loopback. Uploaded lectures persist in the ignored `.lily-library/` directory on that computer. All local studio users share that library. A hosted university deployment would need instructor authentication, access-controlled media storage and a retention policy. Keep real course media and API keys out of Git. Each teammate can use their own key. For an authorized group credential, use the team's password manager.
 
 The server sends OpenAI a single JPEG of the video, the question, the current diagram and up to six dialogue entries when the learner asks. The tutor keeps conversation state in page memory. The library stores uploaded videos independently of the tutor. No desktop recording permission is needed.
 
-Lily's bottom-corner icon opens a minimal chat. **Cmd/Ctrl+K** starts or finishes voice dictation. **Esc** cancels recording or closes chat. Finishing puts an editable transcript in the composer. Press **Enter** while recording to send once speech recognition finishes. The composer and recording overlay describe what Lily shares when you send. Each step appears as a chat caption alongside its drawing. Browser speech recognition may process audio through its speech service. Typing remains available.
+Lily's bottom-corner icon opens a minimal chat. **Cmd/Ctrl+K** starts or finishes voice dictation. **Esc** cancels recording or closes chat. Finishing puts an editable transcript in the composer. Press **Enter** while recording to send once speech recognition finishes. Each step appears as a chat caption alongside its drawing. Browser speech recognition may process audio through its speech service. Typing remains available.
 
 ## Supabase sign-in and tutoring
 

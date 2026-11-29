@@ -35,16 +35,6 @@ export function Chat({ stage, sessionKey, target }) {
     [boardOpen, setBoardOpen] = useState(false);
   const [largeBoard, setLargeBoard] = useState(false);
   const sampleSlide = stage?.kind === "slide";
-  const showSharing = Boolean(stage && target);
-  let sharedMaterial = "the paused lecture frame";
-  if (sampleSlide) {
-    sharedMaterial = "the sample slide image";
-  } else if (stage?.snapshot) {
-    sharedMaterial = "the worksheet with your marks and linked lecture context";
-  } else if (stage?.lectureId) {
-    sharedMaterial += " and available transcript and slide context";
-  }
-  const sharingNotice = `Sending shares ${sharedMaterial}, your question, diagram, and recent chat with OpenAI. Narration may use ElevenLabs.`;
   const intent = useRef(false);
   intent.current = requested;
   const input = useRef(null),
@@ -338,7 +328,6 @@ export function Chat({ stage, sessionKey, target }) {
             ref={input}
             id="question"
             aria-label="Message Lily"
-            aria-describedby={showSharing ? "chat-sharing" : undefined}
             maxLength={1200}
             placeholder={
               sampleSlide
@@ -369,7 +358,11 @@ export function Chat({ stage, sessionKey, target }) {
               variant={requested ? "solid" : "ghost"}
               onClick={() => {
                 setRequested(!requested);
-                if (!requested) setBoardOpen(true);
+                setBoardOpen(!requested);
+                if (requested) {
+                  engine.current.cancel();
+                  board?.finishReveal?.();
+                }
               }}
             >
               <Presentation size={18} />
@@ -415,11 +408,6 @@ export function Chat({ stage, sessionKey, target }) {
             </IconControl>
           </div>
         </form>
-        {showSharing && (
-          <p id="chat-sharing" className="chat-status">
-            {sharingNotice}
-          </p>
-        )}
       </section>
       {open && boardOpen && (
         <aside
@@ -470,7 +458,6 @@ export function Chat({ stage, sessionKey, target }) {
           id="record-question"
           className="recording-orb"
           aria-label="Finish recording"
-          aria-describedby={showSharing ? "voice-sharing" : undefined}
         >
           <Mic size={28} />
         </button>
@@ -481,7 +468,6 @@ export function Chat({ stage, sessionKey, target }) {
         </div>
         <div className="voice-copy">
           <p ref={preview} id="voice-preview" />
-          {showSharing && <small id="voice-sharing">{sharingNotice}</small>}
           <small>Enter to send · Esc to cancel</small>
         </div>
         <IconControl
