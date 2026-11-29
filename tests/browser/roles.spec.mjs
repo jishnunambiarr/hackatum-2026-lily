@@ -32,7 +32,7 @@ test("a new user onboards as a student and gets no professor tools", async ({
   const fake = await fakeSupabase(page, {
     users: [{ email: "new@example.test", password: "synthetic-password" }],
   });
-  await page.goto("/");
+  await page.goto("/#/library");
   await signIn(page, "new@example.test");
   const onboarding = page.getByRole("form", { name: "Welcome to Lily" });
   await expect(onboarding).toBeVisible();
@@ -93,7 +93,7 @@ test("a professor uploads a lecture with a transcript that students can play and
       json: { plan },
     });
   });
-  await page.goto("/");
+  await page.goto("/#/library");
   await signIn(page, "prof@example.test");
   await page.getByRole("link", { name: "Professor uploads" }).click();
   await expect(
@@ -244,7 +244,7 @@ test("an admin changes another user's role but not their own", async ({
       },
     ],
   });
-  await page.goto("/");
+  await page.goto("/#/library");
   await signIn(page, "admin@example.test");
   await expect(page.locator("#signed-in-role")).toHaveText("Admin");
   await expect(
@@ -296,7 +296,7 @@ test("signing out while a lecture is still opening never shows it", async ({
   await page.route(supabaseUrl + "/storage/v1/object/sign/**", (route) =>
     route.request().method() === "POST" ? held(route) : route.fallback(),
   );
-  await page.goto("/");
+  await page.goto("/#/library");
   await signIn(page, "student@example.test");
   await page.getByRole("link", { name: /Private lecture/ }).click();
   const signing = await pending;

@@ -163,7 +163,7 @@ export function Chat({ stage, sessionKey, target }) {
   }, [sessionKey]);
   useEffect(() => {
     engine.current?.setStage(stage);
-    if (!stage) return;
+    if (!stage?.video) return;
     const onPlay = () => {
         if (!stage.video.paused) {
           voice.current?.cancel();
@@ -328,7 +328,11 @@ export function Chat({ stage, sessionKey, target }) {
             id="question"
             aria-label="Message Lily"
             maxLength={1200}
-            placeholder="Ask about this lecture…"
+            placeholder={
+              stage?.snapshot
+                ? "Ask about this problem…"
+                : "Ask about this lecture…"
+            }
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             resize="none"

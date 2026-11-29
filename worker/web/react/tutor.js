@@ -145,7 +145,11 @@ export function createTutor(getTarget, ui) {
   async function ask(question, whiteboard = false) {
     const video = stage?.video,
       teachingTarget = getTarget();
-    if (!video?.getAttribute("src") || video.readyState < 2) {
+    if (
+      stage?.snapshot
+        ? !stage.ready()
+        : !video?.getAttribute("src") || video.readyState < 2
+    ) {
       ui.message("Open a playable lecture to ask about it.");
       return;
     }
@@ -155,11 +159,11 @@ export function createTutor(getTarget, ui) {
     }
     if (!sharing) {
       sharing = window.confirm(
-        "Share the current lecture frame, your question, the diagram and recent dialogue with OpenAI? When voice is available, Lily’s narration is also shared with ElevenLabs for playback.",
+        "Share the current lecture frame or worksheet with your marks, linked lecture context, your question, the diagram and recent dialogue with OpenAI? When voice is available, Lily’s narration is also shared with ElevenLabs for playback.",
       );
       if (!sharing) return;
     }
-    video.pause();
+    video?.pause();
     cancel();
     const id = turn;
     controller = new AbortController();
@@ -169,14 +173,20 @@ export function createTutor(getTarget, ui) {
     ui.active(true);
     ui.phase("thinking");
     try {
-      const still = document.createElement("canvas"),
-        scale = Math.min(
+      let still;
+      if (stage.snapshot) still = stage.snapshot();
+      else {
+        still = document.createElement("canvas");
+        const scale = Math.min(
           1,
           1280 / Math.max(video.videoWidth, video.videoHeight),
         );
-      still.width = Math.max(1, Math.round(video.videoWidth * scale));
-      still.height = Math.max(1, Math.round(video.videoHeight * scale));
-      still.getContext("2d").drawImage(video, 0, 0, still.width, still.height);
+        still.width = Math.max(1, Math.round(video.videoWidth * scale));
+        still.height = Math.max(1, Math.round(video.videoHeight * scale));
+        still
+          .getContext("2d")
+          .drawImage(video, 0, 0, still.width, still.height);
+      }
       drawing.resize(still.width, still.height);
       const response = await fetch(teachingTarget.url, {
         method: "POST",
@@ -188,6 +198,17 @@ export function createTutor(getTarget, ui) {
         signal: controller.signal,
         body: JSON.stringify({
           authorized: sharing,
+          ...(stage.snapshot
+            ? {
+                context: {
+                  id: stage.id,
+                  kind: stage.kind,
+                  course: stage.courseTitle,
+                  example: stage.example,
+                  lectures: stage.lectures,
+                },
+              }
+            : {}),
           whiteboard,
           voice: "elevenlabs",
           question,
@@ -226,7 +247,7 @@ export function createTutor(getTarget, ui) {
       );
     },
     pause() {
-      stage?.video.pause();
+      stage?.video?.pause();
     },
   };
 }
