@@ -1,6 +1,6 @@
 # Normalize questions by playback and let professors log changes
 
-**Proposed.** [Feature spec](../specs/question-insights.md#visualizations) · builds on [decision 006](006-question-insights-dashboard.md).
+**Proposed.** [Feature spec](../specs/question-insights.md#visualizations) · builds on [decision 010](010-question-insights-dashboard.md).
 
 Raw question counts mislead: fewer learners reach the end of a lecture, so its bars shrink even when it is just as confusing. The dashboard therefore reads a second table, `lecture_watch_spans`, with one row per stretch of playback by one learner, keyed by the same `learner_key` as questions. It turns counts into the share of learners still watching who asked. Like `lecture_questions`, it is written only by the tutoring backend (#11) with the service role. Until spans arrive, the dashboard shows raw counts and says so.
 

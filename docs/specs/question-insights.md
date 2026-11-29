@@ -43,7 +43,7 @@ Run the database tests with `supabase start` then `supabase test db`.
 
 ## Visualizations
 
-[Decision 009](../decisions/009-insights-visualizations.md) · [migration](../../supabase/migrations/20261129140000_insights_visualizations.sql). Every view keeps the three-learner threshold the same way the timeline does: a cell, period, lecture or comparison with fewer than three learners looks exactly like one with none, and only an aggregate note says that something is hidden. A share of viewers is shown only beside a count that is itself shown.
+[Decision 011](../decisions/011-insights-visualizations.md) · [migration](../../supabase/migrations/20261129140000_insights_visualizations.sql). Every view keeps the three-learner threshold the same way the timeline does: a cell, period, lecture or comparison with fewer than three learners looks exactly like one with none, and only an aggregate note says that something is hidden. A share of viewers is shown only beside a count that is itself shown.
 
 | View | What it shows | Why |
 | --- | --- | --- |
