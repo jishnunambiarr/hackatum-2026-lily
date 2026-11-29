@@ -8,6 +8,10 @@ Claim a small issue with one observable acceptance criterion. Coordinate changes
 4. Ask one teammate to check the diff and reproduce an acceptance example. Record actual results, including device checks still pending. An agent can prepare evidence. A teammate provides the approval.
 5. Squash-merge after both CI jobs pass and one teammate approves. If another merge changes the same contract, update the branch and rerun the affected checks.
 
+## Planning features
+
+For features that need a design handoff, ask Codex to use `$plan-lily-feature` with the learner outcome or issue. The skill writes a Markdown spec under `docs/specs/` and links a decision record when the architecture changes. Use a small issue directly for straightforward fixes. The [draft Windows lecture turn](docs/specs/electron-lecture-turn.md) illustrates a feature spec with a linked architecture proposal. At review, compare shipped behavior with its acceptance examples and run `$verify-lily` for evidence.
+
 ## Sharing the two Macs
 
 Gateway development, protocol design and review work on any laptop. Run `node --test tests/gateway.test.mjs` with Node 22.9 or later. A Mac teammate can run `scripts/test-native.sh` and build with `scripts/build-app.sh`. GitHub Actions runs the gateway suite on Linux and builds and tests the native code on macOS. No API key is required in CI.

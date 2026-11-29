@@ -1,7 +1,7 @@
 ## Learner-visible behavior or developer outcome
 
 Closes #<!-- issue, if applicable -->
-<!-- What changed? Give one observable acceptance criterion. -->
+<!-- What changed? Give one observable acceptance criterion. Link the feature spec or architecture decision if applicable. -->
 
 ## Evidence
 
