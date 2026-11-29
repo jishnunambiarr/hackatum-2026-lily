@@ -40,7 +40,7 @@ export function createTutor(getTarget, ui) {
     ui.quiz(null);
     ui.clear();
   }
-  function present(plan, voiceGrants, id) {
+  function present(plan, voiceGrants, id, whiteboard) {
     let index = 0;
     function step() {
       if (id !== turn) return;
@@ -53,7 +53,8 @@ export function createTutor(getTarget, ui) {
       }
       const teachingTarget = getTarget();
       const voiceGrant = voiceGrants?.[index];
-      const current = plan.steps[index++];
+      const stepData = plan.steps[index++];
+      const current = whiteboard ? { ...stepData, mark: null } : stepData;
       drawing.beginStep();
       ui.message(current.narration);
       remember("Lily: " + current.narration);
@@ -194,7 +195,7 @@ export function createTutor(getTarget, ui) {
       if (id !== turn) return;
       if (!response.ok) throw Error(result.error);
       remember("Student: " + question);
-      present(result.plan, result.voiceGrants, id);
+      present(result.plan, result.voiceGrants, id, whiteboard);
     } catch (error) {
       if (id === turn) {
         cancel();

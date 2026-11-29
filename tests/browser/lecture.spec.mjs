@@ -264,12 +264,39 @@ test("closing chat cancels pending answers", async ({ page }) => {
 test("a live voice question can request a whiteboard and Escape cancels a pending send", async ({
   page,
 }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   await mockRecognition(page);
   await selectClip(page);
+  await page.evaluate(() => {
+    window.sawBoardMotion = false;
+    const observer = new MutationObserver((records) => {
+      if (
+        records.some(
+          ({ target, oldValue }) =>
+            target.matches(".board-lily") &&
+            target.style.transform &&
+            (!target.hidden || oldValue === null),
+        )
+      ) {
+        window.sawBoardMotion = true;
+        observer.disconnect();
+      }
+    });
+    observer.observe(document.body, {
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["hidden"],
+      attributeOldValue: true,
+    });
+  });
   const questions = [];
   await page.route("**/teach", (route) => {
     questions.push(route.request().postDataJSON());
-    return route.fulfill({ json: { plan } });
+    return route.fulfill({
+      json: {
+        plan: { ...plan, steps: plan.steps.map((step) => ({ ...step, mark })) },
+      },
+    });
   });
   await page.locator("#lily-launcher").click();
   await page.getByRole("button", { name: "Explain on whiteboard" }).click();
@@ -287,12 +314,47 @@ test("a live voice question can request a whiteboard and Escape cancels a pendin
     rec.onend();
   });
   await expect(page.locator("#diagram .tl-shape").first()).toBeVisible();
+  await expect
+    .poll(() => page.evaluate(() => window.sawBoardMotion))
+    .toBe(true);
+  const handle = page.getByRole("button", { name: "Move whiteboard" });
+  const rect = await handle.boundingBox();
+  await page.mouse.move(rect.x + 20, rect.y + 12);
+  await page.mouse.down();
+  await page.mouse.move(rect.x + 55, rect.y - 20);
+  await page.mouse.up();
+  expect((await handle.boundingBox()).x).toBeGreaterThan(rect.x + 30);
+  await handle.press("ArrowRight");
+  expect((await handle.boundingBox()).x).toBeGreaterThan(rect.x + 46);
+  const viewport = page.viewportSize();
+  await page.setViewportSize({ width: 375, height: 667 });
+  await expect
+    .poll(() =>
+      page
+        .locator("#board")
+        .evaluate((board) => board.getBoundingClientRect().right),
+    )
+    .toBeLessThanOrEqual(375);
+  await expect(handle).toBeInViewport();
+  await page.setViewportSize(viewport);
+  expect(
+    await page
+      .locator("#ink")
+      .evaluate((c) =>
+        c
+          .getContext("2d")
+          .getImageData(0, 0, c.width, c.height)
+          .data.some(Boolean),
+      ),
+  ).toBe(false);
   expect(questions[0]).toMatchObject({
     question: "Explain entropy.",
     whiteboard: true,
   });
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.getByRole("button", { name: "Next step" }).click();
   await expect(page.locator("#diagram .tl-shape")).toHaveCount(3);
+  await expect(page.locator(".board-lily")).toBeHidden();
   await page.keyboard.press("Control+k");
   await page.keyboard.press("Enter");
   await page.keyboard.press("Escape");

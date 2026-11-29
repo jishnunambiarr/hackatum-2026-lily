@@ -1192,9 +1192,10 @@ progress {
 #board.concept-board {
   position: fixed;
   z-index: 52;
-  left: 16px;
-  right: min(440px, 40vw);
+  left: var(--board-left, 16px);
+  top: var(--board-top, auto);
   bottom: 24px;
+  width: calc(100% - min(440px, 40vw) - 16px);
   height: min(64dvh, 540px);
   display: flex;
   flex-direction: column;
@@ -1218,15 +1219,44 @@ progress {
 }
 @media (max-width: 800px) {
   #board.concept-board {
-    inset: 8px 8px auto;
+    inset: var(--board-top, 8px) auto auto var(--board-left, 8px);
+    width: calc(100% - 16px);
     height: 48dvh;
   }
 }
-.concept-board header strong {
-  margin-right: auto;
+.board-handle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  align-self: stretch;
+  flex: 1;
+  touch-action: none;
+  cursor: grab;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  user-select: none;
 }
-#board.large-board {
+.board-handle:active {
+  cursor: grabbing;
+}
+.board-lily {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 38px;
+  height: 38px;
+  object-fit: contain;
+  pointer-events: none;
+  z-index: 4;
+  filter: drop-shadow(0 2px 3px #2225);
+}
+#board.concept-board.large-board {
   inset: 12px;
+  width: auto;
   height: auto;
   margin: 0;
 }
