@@ -70,12 +70,12 @@ export function createDrawing(ink, onBoard) {
       clearInk();
       published = false;
     },
-    paintStep(step, progress) {
+    paintStep(step, progress, onRevealComplete) {
       if (step.mark) paint(step.mark, progress);
       if (step.commands.length && !published) {
         published = true;
         drawBoard(step.commands);
-        onBoard(structuredClone(board));
+        onBoard(structuredClone(board), onRevealComplete);
       }
     },
     finish() {

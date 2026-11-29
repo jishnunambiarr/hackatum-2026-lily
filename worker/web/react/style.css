@@ -1208,8 +1208,12 @@ progress {
 .concept-board header {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  gap: 6px;
   padding: 8px 16px;
+}
+.concept-board header .rt-IconButton {
+  flex-shrink: 0;
+  margin: 0;
 }
 .concept-board #diagram {
   position: relative;

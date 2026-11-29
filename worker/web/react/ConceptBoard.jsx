@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useLayoutEffect, useRef, useState } from "react";
 import { Tldraw, createShapeId, toRichText } from "tldraw";
 import { getAssetUrlsByImport } from "@tldraw/assets/imports.vite";
 import "tldraw/tldraw.css";
@@ -6,16 +6,20 @@ import "tldraw/tldraw.css";
 const assetUrls = getAssetUrlsByImport();
 const nodeId = (id) => createShapeId("concept-" + id);
 
-export default function ConceptBoard({ board, active }) {
+export default function ConceptBoard({ board, active, onRevealComplete }) {
   const [editor, setEditor] = useState(null);
   const mascot = useRef(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!editor) return;
     const changed = [];
     editor.run(
       () => {
         editor.updateInstanceState({ isReadonly: false });
         try {
+          if (!board.nodes.length) {
+            editor.deleteShapes([...editor.getCurrentPageShapeIds()]);
+            return;
+          }
           board.nodes.forEach((node, index) => {
             const id = nodeId(node.id);
             const props = {
@@ -84,29 +88,45 @@ export default function ConceptBoard({ board, active }) {
       { history: "ignore" },
     );
     if (
+      !onRevealComplete ||
       !active ||
       !changed.length ||
       matchMedia("(prefers-reduced-motion: reduce)").matches
-    )
+    ) {
+      onRevealComplete?.();
       return;
+    }
     const sprite = mascot.current,
       container = sprite.parentElement;
+    const duration = Math.max(750, changed.length * 320);
     let frame,
-      start = null;
-    const touched = new Set();
+      start = null,
+      waitingSince = null;
+    const touched = new Map();
+    function restore() {
+      sprite.hidden = true;
+      for (const [shape, clip] of touched) shape.style.clipPath = clip;
+    }
     function draw(now) {
+      const shapes = changed.map((id) =>
+        container.querySelector('[data-shape-id="' + CSS.escape(id) + '"]'),
+      );
+      waitingSince ??= now;
+      if (start === null && !shapes.some(Boolean) && now - waitingSince < 750) {
+        frame = requestAnimationFrame(draw);
+        return;
+      }
       start ??= now;
-      const progress = Math.min(1, (now - start) / 650) * changed.length;
+      const progress = Math.min(1, (now - start) / duration) * changed.length;
       const origin = container.getBoundingClientRect();
-      for (const [index, id] of changed.entries()) {
-        const shape = container.querySelector(
-          '[data-shape-id="' + CSS.escape(id) + '"]',
-        );
+      for (const [index, shape] of shapes.entries()) {
         if (!shape) continue;
         const fraction = Math.max(0, Math.min(1, progress - index));
-        touched.add(shape);
+        if (!touched.has(shape)) touched.set(shape, shape.style.clipPath);
         shape.style.clipPath =
-          fraction === 1 ? "" : "inset(0 " + (1 - fraction) * 100 + "% 0 0)";
+          fraction === 1
+            ? touched.get(shape)
+            : "inset(0 " + (1 - fraction) * 100 + "% 0 0)";
         if (progress >= index && progress < index + 1) {
           const rect = shape.getBoundingClientRect();
           sprite.hidden = false;
@@ -123,15 +143,17 @@ export default function ConceptBoard({ board, active }) {
         }
       }
       if (progress < changed.length) frame = requestAnimationFrame(draw);
-      else sprite.hidden = true;
+      else {
+        restore();
+        onRevealComplete();
+      }
     }
     frame = requestAnimationFrame(draw);
     return () => {
       cancelAnimationFrame(frame);
-      sprite.hidden = true;
-      for (const shape of touched) shape.style.clipPath = "";
+      restore();
     };
-  }, [editor, board, active]);
+  }, [editor, board, active, onRevealComplete]);
   return (
     <div id="diagram" aria-label={board.nodes.map((n) => n.text).join(", ")}>
       <Tldraw
