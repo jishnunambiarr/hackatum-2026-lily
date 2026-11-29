@@ -72,4 +72,4 @@ One row per continuous stretch of playback by one learner, written by the tutori
 
 ### Sample dashboard
 
-A signed-in professor or admin can open **Professor uploads → Open sample dashboard** to explore a synthetic class. The view is labeled **Sample data**. Filtering by question type and previewing a timeline moment only use the bundled fixture. Opening the sample does not read or write student activity. Uploaded lectures retain their existing analytics views.
+A signed-in professor or admin can select the **Sample analytics** icon in **Professor uploads** to explore a synthetic class. The view is labeled **Sample data**. Filtering by question type and previewing a timeline moment only use the bundled fixture. Opening the sample does not read or write student activity. Uploaded lectures retain their existing analytics views.

@@ -3,11 +3,12 @@ import { Button } from "@radix-ui/themes";
 import { BookOpen } from "lucide-react";
 import { useLoad, Resource } from "./CourseControls.jsx";
 import { rows, publishSheet } from "../data/courses.js";
-export function Teaching({ account, data, save, busy, status, route }) {
+export function CourseManagement({ account, data, save, busy, status }) {
   const db = account.client,
     mine = data.courses.filter((c) => c.owner === account.user.id),
     sheets = data.assignments.filter((a) => a.owner === account.user.id);
-  const [selected, select] = useState(""),
+  const [managingCourses, setManagingCourses] = useState(false),
+    [selected, select] = useState(""),
     [tab, setTab] = useState("grading");
   const queue = useLoad(async () => {
     const groups = await Promise.all(
@@ -50,12 +51,23 @@ export function Teaching({ account, data, save, busy, status, route }) {
   );
   return (
     <section className="course-space">
-      <h1>Teaching</h1>
-      <nav className="course-tabs">
-        <a href="#/teach/assignments">Review queue</a>
-        <a href="#/teach/courses">Manage courses</a>
-      </nav>
-      {route === "teach/courses" ? (
+      <div className="course-tabs" role="group" aria-label="Course tools">
+        <Button
+          variant="soft"
+          aria-pressed={!managingCourses}
+          onClick={() => setManagingCourses(false)}
+        >
+          Review queue
+        </Button>
+        <Button
+          variant="soft"
+          aria-pressed={managingCourses}
+          onClick={() => setManagingCourses(true)}
+        >
+          Manage courses
+        </Button>
+      </div>
+      {managingCourses ? (
         <>
           <form
             className="course-form"
@@ -255,7 +267,9 @@ export function Teaching({ account, data, save, busy, status, route }) {
                 <Button disabled={busy}>Publish</Button>
               </form>
             ) : (
-              <a href="#/teach/courses">Create a course first</a>
+              <Button variant="ghost" onClick={() => setManagingCourses(true)}>
+                Create a course first
+              </Button>
             )}
           </details>
         </>

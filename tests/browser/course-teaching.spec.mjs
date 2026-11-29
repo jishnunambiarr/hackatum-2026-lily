@@ -59,7 +59,15 @@ test("professor grades a named answer and opens the separate anonymous report", 
   });
   await page.goto("/#/courses");
   await signIn(page, "teacher@example.test");
-  await page.getByRole("link", { name: "Teaching", exact: true }).click();
+  await expect(
+    page.getByRole("link", { name: "Teaching", exact: true }),
+  ).toHaveCount(0);
+  await page.goto("/#/teach/assignments");
+  await expect(
+    page.getByRole("heading", { name: "Professor uploads" }),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Review queue" })).toBeHidden();
+  await page.getByText("Courses and assignments", { exact: true }).click();
   await expect(page.getByText("Compare the tentative costs.")).toBeVisible();
   await page.getByLabel("Grade", { exact: true }).fill("A");
   await page.getByRole("button", { name: "Save grade" }).click();
@@ -75,6 +83,8 @@ test("professor grades a named answer and opens the separate anonymous report", 
     page.getByText("3 learners · study · guiding question · why"),
   ).toBeVisible();
   await expect(page.getByText(/learner@example.test/)).toHaveCount(0);
+  await page.getByRole("button", { name: "Manage courses" }).click();
+  await expect(page.getByLabel("Course title")).toBeVisible();
 });
 
 test("signed-out hosted guests can view the sample worksheet and see how to ask after signing in", async ({

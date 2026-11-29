@@ -10,7 +10,7 @@ Students can draw and clear marks on the worksheet. Lily receives those marks wi
 
 ## Professor workflow
 
-Professors create courses, link lectures and publish study or exam sheets with an optional worked example. Sheet images are private PNG or JPEG files up to 5 MiB. If the assignment insert fails after upload, the client requests removal of the uploaded image.
+Open **Courses and assignments** in **Professor uploads** to create courses, link lectures, publish sheets, or grade submissions. Sheet images are private PNG or JPEG files up to 5 MiB. If the assignment insert fails after upload, the client requests removal of the uploaded image.
 
 The grading queue shows named submissions. The separate help report shows category totals only when at least three distinct learners contributed to that category before submitting. Usage events omit question and answer text. Subscriptions manage a student's timetable. Signed-in users can read course sheets.
 
